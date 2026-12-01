@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">EventFlow</string>
+    <string name="back">Back</string>
+    <string name="sign_in_prompt">Sign in to continue</string>
+    <string name="email_or_id">Email / ID</string>
+    <string name="password">Password</string>
+    <string name="show_password">Show password</string>
+    <string name="sign_in">Sign In</string>
+    <string name="login_help">Don’t have an account? Contact your Event Admin.</string>
+    <string name="demo_login_error">Enter the demo email or crew ID and password.</string>
+</resources>

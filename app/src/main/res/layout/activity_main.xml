@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ViewStub android:id="@+id/header_stub" android:layout="@layout/view_header"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <LinearLayout android:id="@+id/toolbar_extension" android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <ScrollView android:id="@+id/scroll" android:fillViewport="true"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:id="@+id/body" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </ScrollView>
+    <LinearLayout android:id="@+id/footer" android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+</LinearLayout>

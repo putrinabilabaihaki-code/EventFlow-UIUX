@@ -1,0 +1,13 @@
+<resources>
+    <color name="navy">#101B29</color>
+    <color name="panel">#223044</color>
+    <color name="turquoise">#80DCDC</color>
+    <color name="white">#FFFFFF</color>
+    <color name="ink">#142239</color>
+    <color name="muted">#56677A</color>
+    <color name="on_dark_muted">#AAB9CA</color>
+    <color name="red">#A63747</color>
+    <color name="rose">#FBEEEE</color>
+    <color name="pale">#EEF4F8</color>
+    <color name="line">#E8EDF1</color>
+</resources>
