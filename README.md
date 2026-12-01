@@ -1,58 +1,110 @@
 # EventFlow
 
-EventFlow is a native Java and XML Android prototype for a university UI/UX Design project. It follows a stage crew member through a campus arts festival using bundled demo data and Android SharedPreferences. The app runs offline and has no backend, database, or runtime libraries.
+**Event Crew Management App** | UI/UX Design Final Project — President University, 2026
 
-## Open and run in Android Studio
+Organize. Coordinate. Execute.
 
-1. Extract the project and open the `EventFlow` folder, which contains `settings.gradle`.
-2. Use Android Studio Ladybug (2024.2.1) or newer. Select a full JDK 17 for the Gradle JDK, with `javac` and `jlink` available.
-3. In SDK Manager install Android SDK Platform 35, Android SDK Build-Tools 34.0.0, and Android SDK Platform-Tools.
-4. Sync using the included Gradle 8.9 wrapper. The first sync needs network access to Gradle, Google Maven, and Maven Central.
-5. Run the `app` configuration on an Android 7.0 (API 24) or newer emulator or device.
+[Download Android APK](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX/releases) · [Source code](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX)
 
-The app uses Android Gradle Plugin 8.7.3, compiles against API 35, and targets API 34. For terminal builds, configure `JAVA_HOME` and `ANDROID_HOME`, or let Android Studio write the local SDK path to `local.properties`.
+## Project overview
 
-| Demo field | Value |
+EventFlow is a native Android prototype designed to help event crew members access schedules, assignments, alerts and team contacts in one place. The demo follows a stage crew member at a campus arts festival.
+
+## Problem and objectives
+
+The design addresses potential coordination problems such as fragmented information, missed schedule changes and unclear task status. Its objectives are to make important information easy to find, communicate changes clearly and simplify task tracking. These are design objectives, not measured operational outcomes.
+
+## Application preview
+
+### Getting started
+
+| Login | Dashboard | Profile |
+| --- | --- | --- |
+| <img src="docs/screenshots/01-login.webp" width="220" alt="Login"> | <img src="docs/screenshots/02-dashboard.webp" width="220" alt="Dashboard"> | <img src="docs/screenshots/12-profile.webp" width="220" alt="Profile"> |
+
+### Event and task management
+
+| Live Rundown | My Assignments | Task Details |
+| --- | --- | --- |
+| <img src="docs/screenshots/03-live-rundown.webp" width="220" alt="Live Rundown"> | <img src="docs/screenshots/05-my-assignments.webp" width="220" alt="My Assignments"> | <img src="docs/screenshots/06-task-details.webp" width="220" alt="Task Details"> |
+
+### Alerts and updates
+
+| Alerts | Alert Details | Schedule Change |
+| --- | --- | --- |
+| <img src="docs/screenshots/07-alerts.webp" width="220" alt="Alerts"> | <img src="docs/screenshots/08-alert-details.webp" width="220" alt="Alert Details"> | <img src="docs/screenshots/04-schedule-change.webp" width="220" alt="Schedule Change"> |
+
+### Crew coordination
+
+| More | Crew Directory | Contact Details |
+| --- | --- | --- |
+| <img src="docs/screenshots/09-more.webp" width="220" alt="More"> | <img src="docs/screenshots/10-crew-directory.webp" width="220" alt="Crew Directory"> | <img src="docs/screenshots/11-contact-details.webp" width="220" alt="Contact Details"> |
+
+## Key features
+
+- Dashboard with task progress, pending assignments, unread alerts and demo crew count.
+- Event rundown with a simulated schedule change.
+- Editable task completion status and automatic dashboard updates.
+- Alert filtering, read status and separate acknowledgment.
+- Crew directory with demo contact details and clipboard actions.
+- Local sign-in, profile and persistent session, task and alert state.
+
+## UI/UX design
+
+The interface uses dark navy for navigation and overview screens, turquoise for primary actions, white for detail screens and muted rose for urgent updates. Rounded cards, icons, clear labels and prominent action buttons support quick scanning.
+
+## Install and try
+
+1. Download `EventFlow-debug.apk` from [GitHub Releases](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX/releases).
+2. Open it on an Android 7.0 (API 24) or newer device. Allow installation from the relevant source if prompted.
+3. Sign in using the classroom demo account.
+
+| Field | Demo value |
 | --- | --- |
 | Email | `alya@eventflow.example` |
 | Alternative crew ID | `EF-024` |
 | Password | `EventFlow24` |
 
-Credentials are bundled for the classroom demo. The crew email addresses and phone numbers are sample values, and the contact screen copies them to the clipboard. Alerts and rundown times are preloaded for a single demo event.
-
 ## Demo walkthrough
 
-1. Sign in and check the password visibility toggle. The home overview starts at 8 of 12 tasks completed, 4 pending tasks, 2 unread alerts, and 24 active crew.
-2. Open **Tasks**, then complete **Distribute wristbands**. Return Home to see the dashboard update to 9 of 12 tasks completed and 75% progress. Reopen the assignment to reverse the change.
-3. Open **Alerts** and try **All**, **Unread**, **Schedule**, and **Task**. Opening an alert marks it read. **Acknowledge** records confirmation separately. The schedule confirmation is shared across Schedule Change and Alert Details.
-4. Scroll through **Rundown**, then open the 19:45 Main Performance entry. The header arrow and system Back return to the previous screen. Alerts and detail screens have independent headers.
-5. Go to **More → Crew Directory** and choose a team. Copy a demo contact's email or phone number. Open **Profile** from More or the dashboard avatar and log out.
+1. Sign in and inspect the dashboard (8/12 tasks, 67% progress).
+2. Open Tasks and complete Distribute wristbands. Return Home to see 9/12 and 75% progress.
+3. Open Alerts, filter by category and acknowledge the schedule change from 19:30 to 19:45.
+4. Explore Rundown and the Crew Directory, then copy a demo contact detail.
+5. Open Profile and log out. Clear app storage to reset demo data.
 
-The session, task status, and alert state persist locally. Signing out ends the session and preserves task and alert data. To restore the original demo state, clear app storage in Android settings or run `adb shell pm clear com.eventflow.app`.
+## Technical specifications
 
-## Build and checks
+| Component | Technology |
+| --- | --- |
+| Language / UI | Java / XML |
+| IDE | Android Studio Ladybug or newer |
+| Local storage | SharedPreferences |
+| Build | Gradle 8.9 / Android Gradle Plugin 8.7.3 |
+| Java | Full JDK 17 |
+| SDK | Compile 35 / Target 34 / Minimum 24 |
 
-```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug
+### Run from source
+
+Open the folder containing `settings.gradle` in Android Studio. Select a full JDK 17, install SDK Platform 35, Build-Tools 34.0.0 and Platform-Tools, then sync Gradle and run the `app` configuration. Initial dependency downloads require internet access.
+
+On Windows:
+
+```powershell
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug
 ```
 
-On Windows, use `gradlew.bat`. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. The JVM suite uses Robolectric with Android resources on API 24 and API 35. Its first run downloads framework test JARs.
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Source audit
+## Testing and verification
 
-| Original finding | Change |
-| --- | --- |
-| Gradle wrapper scripts, settings, and JAR were absent. A runtime-only Java install also lacked the `jlink` tool required for the build. | Added the checksum-pinned Gradle 8.9 wrapper and documented the full JDK and SDK packages. |
-| The XML layout was an empty root, while a compact Activity mixed navigation, view creation, demo data, and preferences. | Kept the existing app module and activity, moved stable layouts and styling to XML, and extracted demo data and preference handling. |
-| Dashboard progress combined four visible assignments with seven fixed completions. | Seeded twelve individually editable assignments and calculated metrics from their statuses. |
-| Read and acknowledged shared one flag. Route state and scroll position were rebuilt from scratch. | Added separate read and acknowledgment flags and saved per-route navigation state. |
-| Contacts lacked actionable details, and any input could sign in. | Added realistic demo contacts and clipboard actions, plus a documented local demo login. |
-| The reference screens needed more consistent headers, rounded details, and icons. | Matched the navy, turquoise, white, and muted rose palette, updated the vector icons, and styled the revised schedule time in dark navy on the light detail screens. |
+The development build report records eight passing Robolectric test runs across API 24 and 35, zero lint errors and two warnings, APK signature verification, a clean-extraction build and an API 24 emulator smoke test. The project owner also reports successful installation and launch on a physical Android phone; a full physical-device test matrix has not been documented.
 
-## Verification
+## Scope and limitations
 
-The Gradle 8.9 wrapper built the debug APK with Temurin JDK 17 and Android SDK 35. All eight Robolectric test runs passed across API 24 and API 35. They exercised sign-in and logout, password visibility, task updates, dashboard totals, alert filters and acknowledgments, route restoration, rundown scrolling, and contact copying. The APK signature was verified.
+This is an offline, frontend-only academic prototype using bundled sample data. It has no backend, database, production authentication, push notification service or cross-device synchronization. Live labels and schedule updates represent a simulated event scenario. The APK is a classroom debug build, not a production release.
 
-Android Lint completed with zero errors and two warnings. The app targets API 34 to keep the prototype's system-bar layout, and the manifest retains the legacy backup setting for older devices alongside Android 12+ data extraction rules. This is a classroom debug build.
+## Academic project
 
-The packaged source was also built from a clean extraction. The debug APK installed and launched on an API 24 Android emulator. The emulator smoke check covered sign-in and password visibility, updating an assignment and its dashboard count, filtering and acknowledging alerts, scrolling the rundown, opening crew details and using the copy action, Back navigation, and logout. Physical-device testing remains unverified.
+President University — Information Systems — UI/UX Design, 2026.
+
