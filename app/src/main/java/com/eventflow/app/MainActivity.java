@@ -31,15 +31,27 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Date;
+import java.text.DateFormat;
 
-import static com.eventflow.app.EventData.*;
+import static com.eventflow.app.EventData.CONTACTS;
+import static com.eventflow.app.EventData.CREW_ID;
+import static com.eventflow.app.EventData.EMAIL;
+import static com.eventflow.app.EventData.Contact;
+import static com.eventflow.app.PlanData.*;
 
 public class MainActivity extends Activity {
-    private enum Screen {
+    enum Screen {
         LOGIN("Sign In"), HOME("Home"), RUNDOWN("Live Rundown"), TASKS("My Assignments"),
         ALERTS("Alerts"), MORE("More"), ALERT("Alert Details"), CHANGE("Schedule Change"),
         TASK("Task Details"), DIRECTORY("Crew Directory"), CONTACT("Contact Details"),
-        PROFILE("Profile");
+        PROFILE("Profile"), CREW_EVENTS("Assigned Events"),
+        COORDINATOR("Coordinator Dashboard"), MANAGE_EVENTS("Manage Events"), EVENT("Event Details"),
+        PICK_CREW("Crew Selection"), PICK_TASKS("Task Assignments"), PICK_RUNDOWN("Rundown Management"),
+        PICK_ALERTS("Alerts"), PICK_MONITOR("Crew Monitoring"), ROSTER("Crew Selection"),
+        PLAN_TASKS("Task Assignments"), PLAN_RUNDOWN("Rundown Management"),
+        PLAN_ALERTS("Alert Management"), MONITOR("Crew Monitoring");
 
         final String title;
 
@@ -64,9 +76,11 @@ public class MainActivity extends Activity {
 
     private final ArrayList<Route> history = new ArrayList<>();
     private EventStore store;
-    private LinearLayout root, body, footer;
+    private Runnable coordinatorBack;
+    private LinearLayout root, footer;
+    LinearLayout body;
     private ScrollView scroll;
-    private int navy, panel, turquoise, white, ink, muted, lightMuted, rose, red, pale, line;
+    int navy, panel, turquoise, white, ink, muted, lightMuted, rose, red, pale, line;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -84,7 +98,7 @@ public class MainActivity extends Activity {
         pale = getColor(R.color.pale);
         line = getColor(R.color.line);
 
-        if (state != null && store.signedIn()) {
+        if (state != null && store.signedIn() && state.getString("role", "").equals(store.role().name())) {
             ArrayList<Bundle> routes = state.getParcelableArrayList("routes");
             if (routes != null) {
                 for (Bundle entry : routes) {
@@ -95,9 +109,14 @@ public class MainActivity extends Activity {
             }
         }
         if (history.isEmpty()) {
-            history.add(route(store.signedIn() ? Screen.HOME : Screen.LOGIN, 0));
+            history.add(route(landing(), 0));
         }
         render();
+    }
+
+    private Screen landing() {
+        if (store.role() == Role.COORDINATOR) return Screen.COORDINATOR;
+        return store.signedIn() ? Screen.HOME : Screen.LOGIN;
     }
 
     @Override
@@ -114,6 +133,7 @@ public class MainActivity extends Activity {
             routes.add(entry);
         }
         state.putParcelableArrayList("routes", routes);
+        if (store.signedIn()) state.putString("role", store.role().name());
     }
 
     private Route current() { return history.get(history.size() - 1); }
@@ -122,12 +142,14 @@ public class MainActivity extends Activity {
         return new Route(screen, index, Filter.All, 0);
     }
 
-    private void open(Screen screen) { open(screen, 0); }
+    void open(Screen screen) { open(screen, 0); }
 
-    private void open(Screen screen, int index) {
+    void open(Screen screen, int index) {
         current().scrollY = scroll.getScrollY();
         history.add(route(screen, index));
-        if (screen == Screen.ALERT) store.markOpened(index);
+        if (screen == Screen.ALERT && store.canWrite()) {
+            store.updateCrewAlert(store.selectedEvent(), index, EventStore.READ);
+        }
         render();
     }
 
@@ -149,6 +171,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (coordinatorBack != null) {
+            coordinatorBack.run();
+            return;
+        }
         if (history.size() > 1) {
             history.remove(history.size() - 1);
             render();
@@ -157,7 +183,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void render() {
+    void onCoordinatorSubscreen(Runnable back) {
+        coordinatorBack = back;
+    }
+
+    void render() {
+        coordinatorBack = null;
         setContentView(R.layout.activity_main);
         root = findViewById(R.id.root);
         body = findViewById(R.id.body);
@@ -170,7 +201,7 @@ public class MainActivity extends Activity {
 
         Route route = current();
         Screen screen = route.screen;
-        boolean dark = screen == Screen.LOGIN || screen == Screen.HOME;
+        boolean dark = screen == Screen.LOGIN || screen == Screen.HOME || screen == Screen.COORDINATOR;
         root.setBackgroundColor(navy);
         if (!dark) scroll.setBackgroundColor(white);
         boolean darkNav = dark || screen == Screen.RUNDOWN || screen == Screen.TASKS
@@ -183,7 +214,14 @@ public class MainActivity extends Activity {
                 dark ? 22 : 18, 18);
 
         if (!dark) header(screen.title);
-        switch (screen) {
+        if (!store.notice().isEmpty() && screen != Screen.LOGIN) {
+            label(body, store.notice(), 14, dark ? lightMuted : red, true);
+            gap(body, 10);
+        }
+        boolean needsEvent = screen == Screen.RUNDOWN || screen == Screen.TASKS || screen == Screen.ALERTS;
+        if (needsEvent && store.selectedEvent() == 0) {
+            label(body, "You have no published events assigned.", 17, ink, true);
+        } else switch (screen) {
             case LOGIN: login(); break;
             case HOME: home(); break;
             case RUNDOWN: rundown(); break;
@@ -191,11 +229,15 @@ public class MainActivity extends Activity {
             case ALERTS: alerts(route.filter); break;
             case MORE: more(); break;
             case ALERT: alertDetails(route.index); break;
-            case CHANGE: scheduleChange(); break;
+            case CHANGE: scheduleChange(route.index); break;
             case TASK: taskDetails(route.index); break;
             case DIRECTORY: directory(); break;
             case CONTACT: contactDetails(route.index); break;
             case PROFILE: profile(); break;
+            case CREW_EVENTS: assignedEvents(); break;
+            default:
+                if (store.role() == Role.COORDINATOR) new CoordinatorUi(this, store).draw(screen, route.index);
+                break;
         }
         if (screen == Screen.HOME || screen == Screen.RUNDOWN || screen == Screen.TASKS
                 || screen == Screen.MORE) navigation(screen);
@@ -231,17 +273,14 @@ public class MainActivity extends Activity {
         Button signIn = findViewById(R.id.sign_in);
         signIn.setBackground(ripple(turquoise, 12));
         signIn.setOnClickListener(view -> {
-            String id = email.getText().toString().trim();
-            if (!(EMAIL.equalsIgnoreCase(id) || CREW_ID.equalsIgnoreCase(id))
-                    || !PASSWORD.equals(password.getText().toString())) {
+            if (!store.signIn(email.getText().toString(), password.getText().toString())) {
                 error.setText(R.string.demo_login_error);
                 error.setVisibility(View.VISIBLE);
                 return;
             }
             getSystemService(InputMethodManager.class).hideSoftInputFromWindow(
                     password.getWindowToken(), 0);
-            store.setSignedIn(true);
-            startAt(Screen.HOME);
+            startAt(landing());
         });
         password.setOnEditorActionListener((view, action, event) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
@@ -258,7 +297,13 @@ public class MainActivity extends Activity {
         TextView welcome = text("Good morning,\nAlya!", 16, white, true);
         padding(welcome, 10, 0, 4, 0);
         greeting.addView(welcome, weighted());
-        int unread = store.unread();
+        int eventId = store.selectedEvent();
+        int unread = 0;
+        if (eventId != 0) {
+            for (Alert alert : store.alertList(eventId)) {
+                if (store.crewAlertStatus(eventId, alert.id()) == EventStore.UNREAD) unread++;
+            }
+        }
         ImageButton alerts = iconButton(R.drawable.ic_bell, white,
                 unread == 0 ? "Alerts" : "Alerts, " + unread + " unread", () -> open(Screen.ALERTS));
         FrameLayout bell = new FrameLayout(this);
@@ -279,45 +324,48 @@ public class MainActivity extends Activity {
         avatar.setBackground(ripple(0xFFC4DCD6, 24));
         greeting.addView(avatar, new LinearLayout.LayoutParams(dp(48), dp(48)));
         add(body, greeting);
-        gap(body, 26);
+        gap(body, 18);
+        if (eventId == 0) {
+            label(body, "No assigned events yet", 23, white, true);
+            label(body, "Published events will appear when a coordinator adds you to their roster.",
+                    15, lightMuted, false);
+            return;
+        }
+        Event event = store.event(eventId);
+        label(body, event.name(), 19, white, true);
+        label(body, event.date() + " · " + event.status().label, 13, lightMuted, false);
+        if (store.crewEvents().size() > 1) {
+            add(body, button("Switch event", () -> open(Screen.CREW_EVENTS)));
+        }
+        gap(body, 12);
 
-        LinearLayout live = column();
-        padding(live, 19, 19, 19, 22);
-        clickable(live, panel, 15, () -> open(Screen.CHANGE));
-        LinearLayout top = row();
-        top.addView(text("Main Performance", 16, white, false), weighted());
-        badge(top, "LIVE", 0xFFB73548, white);
-        add(live, top);
-        gap(live, 22);
-        LinearLayout time = row();
-        time.addView(text(NEW_TIME, 36, white, true), weighted());
-        time.addView(icon(R.drawable.ic_next, lightMuted), square(24));
-        add(live, time);
-        label(live, MAIN_STAGE, 15, lightMuted, false);
-        gap(live, 25);
-        add(body, live);
+        List<Rundown> entries = store.rundown(eventId);
+        Rundown highlight = null;
+        for (Rundown entry : entries) {
+            if (highlight == null || entry.changed()) highlight = entry;
+        }
+        if (highlight != null) showRundownHighlight(highlight, event);
         gap(body, 18);
 
         label(body, "Event Overview", 19, white, true);
         gap(body, 8);
-        int completed = store.completed();
-        int total = TASKS.length;
-        int crewCount = 0;
-        for (Contact contact : CONTACTS) crewCount += contact.members;
+        List<Task> tasks = store.taskList(eventId);
+        int completed = completed(tasks);
+        int total = tasks.size();
         LinearLayout first = row();
         metric(first, completed + "/" + total, "Tasks completed", turquoise);
-        metric(first, Integer.toString(total - completed), "Pending tasks", 0xFFF0CA85);
+        metric(first, Integer.toString(total - completed), "Open tasks", 0xFFF0CA85);
         add(body, first);
         gap(body, 8);
         LinearLayout second = row();
         metric(second, Integer.toString(unread), "Unread alerts", 0xFFFF9BA7);
-        metric(second, Integer.toString(crewCount), "Active crew", 0xFFA4C9F3);
+        metric(second, Integer.toString(store.rosterSize(eventId)), "Assigned crew", 0xFFA4C9F3);
         add(body, second);
         gap(body, 10);
-        int percentage = Math.round(completed * 100f / total);
+        int percentage = total == 0 ? 0 : Math.round(completed * 100f / total);
         label(body, "Task progress  •  " + percentage + "%", 14, white, true);
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(total);
+        bar.setMax(Math.max(total, 1));
         bar.setProgress(completed);
         bar.setProgressTintList(ColorStateList.valueOf(turquoise));
         bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF3F5161));
@@ -325,7 +373,48 @@ public class MainActivity extends Activity {
         add(body, bar);
     }
 
-    private void metric(LinearLayout container, String value, String caption, int color) {
+    private static int completed(List<Task> tasks) {
+        int count = 0;
+        for (Task task : tasks) if (task.status() == TaskStatus.COMPLETED) count++;
+        return count;
+    }
+
+    private void showRundownHighlight(Rundown entry, Event event) {
+        LinearLayout live = column();
+        padding(live, 19, 19, 19, 22);
+        clickable(live, panel, 15, () -> {
+            if (entry.changed()) open(Screen.CHANGE, entry.id());
+            else selectTab(Screen.RUNDOWN);
+        });
+        LinearLayout top = row();
+        top.addView(text(entry.title(), 16, white, false), weighted());
+        badge(top, event.status().label, 0xFFB73548, white);
+        add(live, top);
+        gap(live, 22);
+        LinearLayout time = row();
+        time.addView(text(entry.time(), 36, white, true), weighted());
+        time.addView(icon(R.drawable.ic_next, lightMuted), square(24));
+        add(live, time);
+        label(live, entry.location(), 15, lightMuted, false);
+        gap(live, 25);
+        add(body, live);
+    }
+
+    private void assignedEvents() {
+        List<Event> events = store.crewEvents();
+        if (events.isEmpty()) label(body, "You have no published events assigned.", 17, ink, true);
+        for (Event event : events) {
+            card(body, R.drawable.ic_calendar, event.name(),
+                    event.date() + " · " + event.start() + "–" + event.end()
+                            + " · " + event.status().label + "\n" + event.venue(),
+                    ink, pale, false, () -> {
+                        store.selectEvent(event.id());
+                        startAt(Screen.HOME);
+                    });
+        }
+    }
+
+    void metric(LinearLayout container, String value, String caption, int color) {
         LinearLayout item = column();
         padding(item, 11, 8, 11, 8);
         item.setBackground(shape(panel, 9, 0));
@@ -389,133 +478,167 @@ public class MainActivity extends Activity {
         }
         add(findViewById(R.id.toolbar_extension), filters);
 
+        int eventId = store.selectedEvent();
         int visible = 0;
-        for (int i = 0; i < ALERTS.length; i++) {
-            Alert alert = ALERTS[i];
-            boolean unread = !store.read(i);
+        for (Alert alert : store.alertList(eventId)) {
+            boolean unread = store.crewAlertStatus(eventId, alert.id()) == EventStore.UNREAD;
             if (active == Filter.Unread && !unread
-                    || active == Filter.Schedule && !alert.type.equals("Schedule")
-                    || active == Filter.Task && !alert.type.equals("Task")) continue;
-            int index = i;
-            boolean urgent = i == 0;
-            card(body, alert.icon, alert.title, alert.preview + "\n" + alert.age,
+                    || active == Filter.Schedule && !alert.category().equals("Schedule")
+                    || active == Filter.Task && !alert.category().equals("Task")) continue;
+            boolean urgent = alert.priority() != Priority.Normal;
+            card(body, alertIcon(alert.category()), alert.title(), alert.preview() + "\n" + alertDate(alert),
                     urgent ? red : ink, urgent ? rose : pale, unread,
-                    () -> open(Screen.ALERT, index));
+                    () -> open(Screen.ALERT, alert.id()));
             visible++;
         }
         if (visible == 0) {
             gap(body, 24);
-            label(body, "No unread alerts", 18, ink, true);
+            label(body, active == Filter.Unread ? "No unread alerts" : "No matching alerts", 18, ink, true);
             label(body, "New alerts will appear here.", 14, muted, false);
         }
     }
 
-    private void alertDetails(int index) {
-        Alert alert = ALERTS[index];
-        LinearLayout content = detailCard();
-        LinearLayout metadata = row();
-        metadata.addView(text(index == 0 ? "Schedule Change" : alert.type + " Update",
-                14, index == 0 ? red : muted, true), weighted());
-        metadata.addView(text(alert.age, 12, index == 0 ? red : muted, false));
-        add(content, metadata);
-        gap(content, 19);
-        label(content, index == 0 ? alert.title + "\n" + alert.preview : alert.title,
-                23, ink, true);
-        gap(content, 22);
-
-        if (index == 0) {
-            LinearLayout time = row();
-            time.addView(text(NEW_TIME, 16, ink, true));
-            TextView old = text(strike(OLD_TIME), 13, muted, false);
-            padding(old, 7, 0, 7, 0);
-            time.addView(old);
-            badge(time, CHANGE, rose, red);
-            info(content, R.drawable.ic_clock, "New Time", time);
-            info(content, R.drawable.ic_location, "Location", MAIN_STAGE);
-        }
-        info(content, R.drawable.ic_info, index == 0 ? "Reason" : "Information", alert.information);
-        info(content, R.drawable.ic_crew, "Affected Crew", alert.crew);
-
-        if (index == 0) {
-            textAction(content, "View schedule change", () -> open(Screen.CHANGE));
-        } else if (index == 3) {
-            textAction(content, "View assignment", () -> open(Screen.TASK, 0));
-        }
-        acknowledgment(content, index);
+    static String alertDate(Alert alert) {
+        return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                .format(new Date(alert.createdAt()));
     }
 
-    private void scheduleChange() {
+    private static int alertIcon(String category) {
+        switch (category) {
+            case "Weather": return R.drawable.ic_weather;
+            case "Security": return R.drawable.ic_shield;
+            case "Task": return R.drawable.ic_tasks;
+            default: return R.drawable.ic_bell;
+        }
+    }
+
+    private void alertDetails(int id) {
+        int eventId = store.selectedEvent();
+        Alert alert = store.alert(eventId, id);
+        boolean schedule = alert.rundownId() != 0;
+        LinearLayout content = detailCard();
+        label(content, schedule ? "Schedule Change" : alert.category() + " Update",
+                14, schedule ? red : muted, true);
+        label(content, alertDate(alert) + " · " + alert.priority(), 12, muted, false);
+        gap(content, 15);
+        label(content, schedule ? alert.title() + "\n" + alert.preview() : alert.title(), 23, ink, true);
+        if (schedule) {
+            info(content, R.drawable.ic_clock, "New time", scheduleTimes(alert.oldTime(), alert.newTime()));
+            info(content, R.drawable.ic_location, "Location", alert.location());
+        }
+        info(content, R.drawable.ic_info, schedule ? "Reason" : "Information", alert.message());
+        if (schedule) {
+            Rundown entry = store.rundownEntry(eventId, alert.rundownId());
+            if (entry.alertId() == alert.id()) {
+                textAction(content, "View schedule change", () -> open(Screen.CHANGE, entry.id()));
+            } else {
+                textAction(content, "View current rundown", () -> open(Screen.RUNDOWN));
+            }
+        } else if (alert.category().equals("Task")) {
+            textAction(content, "View assignments", () -> open(Screen.TASKS));
+        }
+        acknowledgment(content, eventId, id);
+    }
+
+    private LinearLayout scheduleTimes(String previous, String updated) {
+        LinearLayout times = row();
+        times.addView(text(strike(previous), 14, muted, false));
+        times.addView(text("  →  " + updated, 16, ink, true));
+        return times;
+    }
+
+    private void scheduleChange(int id) {
+        int eventId = store.selectedEvent();
+        Rundown entry = store.rundownEntry(eventId, id);
         LinearLayout content = detailCard();
         LinearLayout summary = column();
         summary.setBackground(shape(rose, 12, 0));
         padding(summary, 13, 4, 13, 16);
-        info(summary, R.drawable.ic_calendar, "Schedule Update",
-                text(ALERTS[0].age, 13, red, false), red, rose);
-        gap(summary, 2);
-        label(summary, "Main Performance\nmoved to " + NEW_TIME, 20, ink, true);
-        LinearLayout times = row();
-        times.addView(text(strike(OLD_TIME), 14, red, false));
-        times.addView(text("  →  " + NEW_TIME, 14, ink, true));
-        add(summary, times);
+        label(summary, "Schedule Update", 14, red, true);
+        gap(summary, 8);
+        label(summary, entry.title(), 20, ink, true);
+        add(summary, scheduleTimes(entry.previousTime(), entry.time()));
         add(content, summary);
         gap(content, 15);
-        info(content, R.drawable.ic_crew, "Affected", AFFECTED);
-        info(content, R.drawable.ic_info, "Reason", REASON);
-        acknowledgment(content, 0);
+        info(content, R.drawable.ic_location, "Location", entry.location());
+        info(content, R.drawable.ic_info, "Reason", entry.reason());
+        for (Alert alert : store.alertList(eventId)) {
+            if (alert.id() == entry.alertId()) {
+                acknowledgment(content, eventId, alert.id());
+                return;
+            }
+        }
     }
 
-    private void acknowledgment(LinearLayout content, int index) {
-        boolean acknowledged = store.acknowledged(index);
-        footerButton(content, acknowledged ? "Back" : "Acknowledge", () -> {
+    private void acknowledgment(LinearLayout content, int eventId, int id) {
+        boolean acknowledged = store.crewAlertStatus(eventId, id) == EventStore.ACKNOWLEDGED;
+        footerButton(content, acknowledged ? "Back" : "Acknowledge", () -> runAction(() -> {
             if (!acknowledged) {
-                store.acknowledge(index);
-                Toast.makeText(this, "Update acknowledged", Toast.LENGTH_SHORT).show();
+                store.updateCrewAlert(eventId, id, EventStore.ACKNOWLEDGED);
+                feedback("Update acknowledged");
             }
             onBackPressed();
-        }, acknowledged ? "Acknowledged" : null);
+        }), acknowledged ? "Acknowledged" : null);
     }
 
     private void rundown() {
-        label(body, EVENT, 20, ink, true);
-        label(body, "Show day  •  All times are local", 14, muted, false);
+        int eventId = store.selectedEvent();
+        Event event = store.event(eventId);
+        label(body, event.name(), 20, ink, true);
+        label(body, event.date() + "  •  All times are local", 14, muted, false);
         gap(body, 14);
-        for (String[] event : RUNDOWN) {
-            boolean changed = event[0].equals(NEW_TIME);
-            card(body, R.drawable.ic_clock, event[0] + "  " + event[1],
-                    event[2] + (changed ? "  •  Updated " + CHANGE : ""),
-                    ink, changed ? rose : pale, false, changed ? () -> open(Screen.CHANGE) : null);
+        List<Rundown> entries = store.rundown(eventId);
+        if (entries.isEmpty()) label(body, "No rundown entries yet.", 16, muted, false);
+        for (Rundown entry : entries) {
+            boolean changed = entry.changed();
+            card(body, R.drawable.ic_clock, entry.time() + "  " + entry.title(),
+                    entry.location() + (changed ? "  •  Updated" : ""),
+                    ink, changed ? rose : pale, false, changed ? () -> open(Screen.CHANGE, entry.id()) : null);
         }
     }
 
     private void taskList() {
-        label(body, store.completed() + " of " + TASKS.length + " completed", 18, ink, true);
+        int eventId = store.selectedEvent();
+        List<Task> tasks = store.taskList(eventId);
+        label(body, completed(tasks) + " of " + tasks.size() + " completed", 18, ink, true);
         gap(body, 12);
-        for (int i = 0; i < TASKS.length; i++) {
-            int index = i;
-            Task task = TASKS[i];
-            String status = store.done(i) ? "Completed" : "Pending";
-            card(body, R.drawable.ic_tasks, task.title, status + "  •  " + task.time
-                    + "  •  " + task.location, ink, pale, false, () -> open(Screen.TASK, index));
+        if (tasks.isEmpty()) label(body, "You have no tasks for this event yet.", 16, muted, false);
+        for (Task task : tasks) {
+            card(body, R.drawable.ic_tasks, task.title(), task.status().label + "  •  " + task.deadline()
+                    + "  •  " + task.location(), ink, pale, false, () -> open(Screen.TASK, task.id()));
         }
     }
 
-    private void taskDetails(int index) {
-        Task task = TASKS[index];
-        boolean done = store.done(index);
+    private void taskDetails(int id) {
+        int eventId = store.selectedEvent();
+        Task task = store.task(eventId, id);
+        boolean done = task.status() == TaskStatus.COMPLETED;
         LinearLayout content = detailCard();
-        label(content, task.title, 23, ink, true);
+        label(content, task.title(), 23, ink, true);
         gap(content, 14);
-        info(content, R.drawable.ic_tasks, "Status", done ? "Completed" : "Pending");
-        info(content, R.drawable.ic_clock, "Due time", task.time);
-        info(content, R.drawable.ic_location, "Location", task.location);
-        info(content, R.drawable.ic_info, "Instructions", task.instructions);
-        footerButton(content, done ? "Reopen task" : "Mark as completed", () -> {
-            store.setDone(index, !done);
+        info(content, R.drawable.ic_tasks, "Status", task.status().label);
+        info(content, R.drawable.ic_clock, "Due time", task.deadline());
+        info(content, R.drawable.ic_location, "Location", task.location());
+        info(content, R.drawable.ic_info, "Instructions", task.description());
+        info(content, R.drawable.ic_info, "Priority", task.priority().name());
+        if (store.event(eventId).status() == EventStatus.COMPLETED) return;
+        if (task.status() == TaskStatus.PENDING) {
+            textAction(content, "Start task", () -> updateTask(eventId, id, TaskStatus.IN_PROGRESS));
+        }
+        footerButton(content, done ? "Reopen task" : "Mark as completed",
+                () -> updateTask(eventId, id, done ? TaskStatus.PENDING : TaskStatus.COMPLETED), null);
+    }
+
+    private void updateTask(int eventId, int id, TaskStatus status) {
+        runAction(() -> {
+            store.updateCrewTask(eventId, id, status);
             render();
-        }, null);
+        });
     }
 
     private void more() {
+        card(body, R.drawable.ic_calendar, "Assigned Events", "Choose an event to view its schedule and tasks",
+                ink, pale, false, () -> open(Screen.CREW_EVENTS));
         card(body, R.drawable.ic_crew, "Crew Directory", "Find team contacts and radio channels",
                 ink, pale, false, () -> open(Screen.DIRECTORY));
         card(body, R.drawable.ic_info, "Profile", "Alya Putri  •  Stage Crew",
@@ -555,21 +678,43 @@ public class MainActivity extends Activity {
     private void profile() {
         LinearLayout content = detailCard();
         label(content, "Alya Putri", 24, ink, true);
-        label(content, "Stage Crew  •  " + EVENT, 14, muted, false);
+        label(content, "Stage Crew", 14, muted, false);
         gap(content, 14);
         info(content, R.drawable.ic_crew, "Crew ID", CREW_ID);
         info(content, R.drawable.ic_info, "Email", EMAIL);
         info(content, R.drawable.ic_crew, "Radio", "Channel 2");
-        footerButton(content, "Log out", () -> new AlertDialog.Builder(this)
-                .setTitle("Log out of EventFlow?")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Log out", (dialog, which) -> {
-                    store.setSignedIn(false);
-                    startAt(Screen.LOGIN);
-                }).show(), null);
+        footerButton(content, "Log out", this::confirmLogout, null);
     }
 
-    private LinearLayout detailCard() {
+    void confirmLogout() {
+        confirm("Log out of EventFlow?", "", "Log out", () -> {
+            store.signOut();
+            startAt(Screen.LOGIN);
+        });
+    }
+
+    void confirm(String title, String message, String action, Runnable callback) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(title)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(action, (window, which) -> runAction(callback));
+        if (!message.isEmpty()) dialog.setMessage(message);
+        dialog.show();
+    }
+
+    void runAction(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException e) {
+            new AlertDialog.Builder(this).setTitle("Action unavailable").setMessage(e.getMessage())
+                    .setPositiveButton("OK", null).show();
+        }
+    }
+
+    void feedback(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    LinearLayout detailCard() {
         LinearLayout content = column();
         content.setBackground(shape(white, 15, line));
         padding(content, 16, 17, 16, 18);
@@ -577,15 +722,15 @@ public class MainActivity extends Activity {
         return content;
     }
 
-    private void info(LinearLayout parent, int drawable, String caption, String value) {
+    void info(LinearLayout parent, int drawable, String caption, String value) {
         info(parent, drawable, caption, text(value, 15, ink, false));
     }
 
-    private void info(LinearLayout parent, int drawable, String caption, View value) {
+    void info(LinearLayout parent, int drawable, String caption, View value) {
         info(parent, drawable, caption, value, muted, pale);
     }
 
-    private void info(LinearLayout parent, int drawable, String caption, View value,
+    void info(LinearLayout parent, int drawable, String caption, View value,
                       int captionColor, int iconBackground) {
         LinearLayout row = row();
         row.setGravity(Gravity.TOP);
@@ -600,7 +745,7 @@ public class MainActivity extends Activity {
         add(parent, row);
     }
 
-    private void card(LinearLayout parent, int drawable, String title, String message, int color,
+    void card(LinearLayout parent, int drawable, String title, String message, int color,
                       int tint, boolean unread, Runnable action) {
         LinearLayout card = row();
         padding(card, 13, 14, 11, 14);
@@ -642,14 +787,14 @@ public class MainActivity extends Activity {
         add(content, button(label, action));
     }
 
-    private void textAction(LinearLayout content, String label, Runnable action) {
+    void textAction(LinearLayout content, String label, Runnable action) {
         Button button = button(label, action);
         button.setBackground(ripple(pale, 10));
         gap(content, 8);
         add(content, button);
     }
 
-    private Button button(String label, Runnable action) {
+    Button button(String label, Runnable action) {
         Button button = new Button(this);
         button.setText(label);
         button.setTextColor(ink);
@@ -703,7 +848,7 @@ public class MainActivity extends Activity {
         return text;
     }
 
-    private TextView text(CharSequence value, int size, int color, boolean bold) {
+    TextView text(CharSequence value, int size, int color, boolean bold) {
         TextView text = new TextView(this);
         text.setText(value);
         text.setTextSize(size);
@@ -712,17 +857,17 @@ public class MainActivity extends Activity {
         return text;
     }
 
-    private void label(LinearLayout parent, CharSequence value, int size, int color, boolean bold) {
+    void label(LinearLayout parent, CharSequence value, int size, int color, boolean bold) {
         add(parent, text(value, size, color, bold));
     }
 
-    private LinearLayout column() {
+    LinearLayout column() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         return layout;
     }
 
-    private LinearLayout row() {
+    LinearLayout row() {
         LinearLayout layout = new LinearLayout(this);
         layout.setGravity(Gravity.CENTER_VERTICAL);
         return layout;
@@ -736,15 +881,15 @@ public class MainActivity extends Activity {
         return new LinearLayout.LayoutParams(dp(size), dp(size));
     }
 
-    private void add(LinearLayout parent, View child) {
+    void add(LinearLayout parent, View child) {
         parent.addView(child, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private void gap(LinearLayout parent, int height) {
+    void gap(LinearLayout parent, int height) {
         parent.addView(new View(this), new LinearLayout.LayoutParams(1, dp(height)));
     }
 
-    private void padding(View view, int start, int top, int end, int bottom) {
+    void padding(View view, int start, int top, int end, int bottom) {
         view.setPaddingRelative(dp(start), dp(top), dp(end), dp(bottom));
     }
 
@@ -764,7 +909,7 @@ public class MainActivity extends Activity {
                 shape(color, radius, 0), null);
     }
 
-    private GradientDrawable shape(int color, int radius, int outline) {
+    GradientDrawable shape(int color, int radius, int outline) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
@@ -772,7 +917,7 @@ public class MainActivity extends Activity {
         return drawable;
     }
 
-    private int dp(int value) {
+    int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }

@@ -1,20 +1,101 @@
-# EventFlow
+# EventFlow v2.0
 
-**Event Crew Management App** | UI/UX Design Final Project — President University, 2026
+Native Android classroom prototype for President University’s Information Systems program. EventFlow lets an Event Coordinator plan an event, explain crew eligibility, assign work, publish updates, and review the crew’s progress on the same device.
 
-Organize. Coordinate. Execute.
+## Demo accounts
 
-[Download Android APK](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX/releases) · [Source code](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX)
+| Role | Login | Password |
+| --- | --- | --- |
+| Event Coordinator | `coordinator@eventflow.example` | `EventFlow24` |
+| Event Crew | `alya@eventflow.example` or `EF-024` | `EventFlow24` |
 
-## Project overview
+Authentication is simulated locally. Sign out to switch demo accounts. All names and contact details are synthetic.
 
-EventFlow is a native Android prototype designed to help event crew members access schedules, assignments, alerts and team contacts in one place. The demo follows a stage crew member at a campus arts festival.
+## Capabilities by role
 
-## Problem and objectives
+| Capability | Event Coordinator | Event Crew |
+| --- | --- | --- |
+| Events and requirements | Create, edit, publish, start, complete | View published events on own roster |
+| Crew eligibility and rosters | Evaluate, filter, select, remove, replace | View assigned events and crew contacts |
+| Tasks | Create, assign, edit, reassign, monitor | View and update own tasks |
+| Rundown | Add entries, edit time and location, publish changes | View selected event’s rundown and relevant changes |
+| Alerts | Publish to all assigned crew or an individual, inspect receipts | Read and acknowledge own alerts |
+| Demo data | Reset after confirmation | View profile and sign out |
 
-The design addresses potential coordination problems such as fragmented information, missed schedule changes and unclear task status. Its objectives are to make important information easy to find, communicate changes clearly and simplify task tracking. These are design objectives, not measured operational outcomes.
+## Coordinator-to-crew demo
 
-## Application preview
+1. Sign in as **Event Coordinator**. In **Manage Events**, open the **Draft** Campus Arts Festival dated **2027-05-15**. The published edition dated 2026-05-15 preserves the original wristband demo.
+2. Open **Crew requirements and roster**. Edit the **Stage** requirement to verify a capacity of **3** and required skill **Stage setup**. Select **Evaluate Stage crew**.
+3. Open **Show filters** and select **Stage** and **Stage setup**. Open **Nadia Rahma** and **Raka Pratama**. Nadia’s availability ends at 17:00. Raka has an overlapping Media Night Rehearsal. Both dialogs explain the reason and omit the Select action.
+4. Open **Alya Putri**, **Maya Anggraini**, and **Faris Wijaya** and select each candidate. Choose **Confirm crew roster**, then confirm the three names.
+5. In **Task assignments**, create a Stage task such as “Verify stage marks,” add instructions, and select **Alya Putri** in **Assigned crew**. Save the task.
+6. Return to Event Details and **Publish event**. Open **Rundown management**, edit **19:30 Main Performance** to **19:45**, enter a reason, check **Publish a schedule alert to the assigned crew**, and save.
+7. Log out from the coordinator dashboard, then log in as **Alya**. Choose **Switch event** on Home or **Assigned Events** under More. Select the 2027 festival.
+8. Check the new task and updated rundown. Start or complete the task. In **Alerts**, open the schedule change and choose **Acknowledge**. Opening the alert alone records Read.
+9. Return as Coordinator and select **Crew Monitoring** for the 2027 festival. Expect **3 assigned crew**, **1 of 1 tasks completed**, and **1 of 3 acknowledged**. Open the alert row for per-person receipts.
+10. Close and reopen the app to verify persistence. As Coordinator, choose **Reset Demo Data** and confirm to restore the starting roster, schedule, and statuses.
+
+## Eligibility rules
+
+The same deterministic evaluator powers recommendations and validates the final roster. It returns the first matching outcome in this order.
+
+| Priority | Outcome | Rule |
+| --- | --- | --- |
+| 1 | Already assigned | The crew member is on this event’s roster |
+| 2 | Inactive | The synthetic crew profile is inactive |
+| 3 | Division mismatch | The member’s division differs from the requirement |
+| 4 | Missing required skill | The required skill is absent from the profile |
+| 5 | Unavailable | The availability window does not cover the entire event |
+| 6 | Schedule conflict | Another assignment overlaps the event on the same date |
+| 7 | Eligible but not selected | All matching criteria pass and the division is at capacity |
+| 8 | Eligible | The candidate meets the requirements and a position remains |
+
+Intervals have an inclusive start and exclusive end for conflict checks, so consecutive events can touch without overlapping. Draft rosters reserve crew. Completed events no longer reserve time. Search matches names and IDs. Filters narrow the results while keeping each candidate’s reason visible. Replacing a member reuses that person’s division position. Removing or replacing a member returns their open tasks to the unassigned Pending queue and retains attribution for completed work.
+
+## Technical architecture
+
+- **Java and Android XML** with the existing `com.eventflow.app` ID and shared navy, turquoise, white, and rose UI components.
+- **MainActivity** retains the crew screens and XML shell. **CoordinatorUi** provides the coordinator dashboard, editors, roster, filters, and monitoring.
+- **PlanData** defines stable event, crew, task, rundown, and alert records and a catalog of 20 synthetic crew profiles. **EligibilityRules** evaluates candidates without dependencies on UI or persistence.
+- **EventStore** keeps a versioned JSON snapshot in SharedPreferences. Events relate to division requirements, a roster, tasks, rundown entries and alerts. Each alert contains a recipient map with independent Unread, Read, and Acknowledged states. A schedule alert keeps the published change for receipt history while the event’s current schedule comes from one rundown.
+- **DemoPlan** imports v1 task, session, and alert preferences on first use. A saved backup can recover the previous valid snapshot. If neither copy can be read, the app explains the problem and shows a read-only demo until the coordinator confirms a reset.
+- **Gradle 8.9, AGP 8.7.3, JDK 17, compile SDK 35, target SDK 34, minimum SDK 24.** The app runs offline with no new dependencies.
+
+## Build and verification
+
+```sh
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+```
+
+Use a full JDK 17 and Android SDK Platform 35 with Build-Tools 34.0.0. Install the debug APK produced at `app/build/outputs/apk/debug/app-debug.apk`. If upgrading an install signed with a different debug key, test on a fresh emulator to preserve the original installation’s app data.
+
+**Cloud verification:** the debug build and APK signature check passed. Robolectric passed **26 of 26 test runs** across API 24 and 35, including a coordinator-to-crew UI walkthrough and v1 regression tests. Android Lint reported **0 errors and 3 warnings** for the older target SDK, the legacy backup configuration, and a suggested plural resource for the roster-selection counter.
+
+[Download the v2.0 debug APK](docs/demo/EventFlow-v2.0-debug.apk). SHA-256 `947f6a713f963daafbe60d398f86e8eed0f934724d7fe6522241cfa3b6c714f7`.
+
+<!-- emulator-verification -->
+
+### Changed files
+
+| Files | Purpose |
+| --- | --- |
+| `MainActivity.java`, `strings.xml` | Role routing, shared views, event switching and crew integration |
+| `CoordinatorUi.java` | Coordinator workflows and validation feedback |
+| `PlanData.java`, `EligibilityRules.java` | Demo crew master data, entities, eligibility and overlap rules |
+| `EventStore.java`, `DemoPlan.java` | Shared JSON state, access checks, migration, demo seed and reset |
+| `EventFlowTest.java`, `CoordinatorStoreTest.java` | Legacy, eligibility, persistence, and cross-role workflow tests |
+| `app/build.gradle`, `gradlew` | v2 version metadata and executable wrapper |
+| `README.md`, `docs/demo/EventFlow-v2.0-debug.apk` | Demo, architecture, verification, limitations and the built debug APK |
+
+## Known limitations
+
+EventFlow is a single-device demonstration. Crew data and availability are seeded, and Alya is the only crew login. Other profiles demonstrate roster and eligibility decisions. The prototype supports single-day events with local 24-hour times. It does not synchronize devices, send push notifications, or enforce production authentication or authorization.
+
+## Original crew screens
+
+The v1 screenshots below document the original crew experience.
 
 ### Getting started
 
@@ -39,72 +120,3 @@ The design addresses potential coordination problems such as fragmented informat
 | More | Crew Directory | Contact Details |
 | --- | --- | --- |
 | <img src="docs/screenshots/09-more.webp" width="220" alt="More"> | <img src="docs/screenshots/10-crew-directory.webp" width="220" alt="Crew Directory"> | <img src="docs/screenshots/11-contact-details.webp" width="220" alt="Contact Details"> |
-
-## Key features
-
-- Dashboard with task progress, pending assignments, unread alerts and demo crew count.
-- Event rundown with a simulated schedule change.
-- Editable task completion status and automatic dashboard updates.
-- Alert filtering, read status and separate acknowledgment.
-- Crew directory with demo contact details and clipboard actions.
-- Local sign-in, profile and persistent session, task and alert state.
-
-## UI/UX design
-
-The interface uses dark navy for navigation and overview screens, turquoise for primary actions, white for detail screens and muted rose for urgent updates. Rounded cards, icons, clear labels and prominent action buttons support quick scanning.
-
-## Install and try
-
-1. Download `EventFlow-debug.apk` from [GitHub Releases](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX/releases).
-2. Open it on an Android 7.0 (API 24) or newer device. Allow installation from the relevant source if prompted.
-3. Sign in using the classroom demo account.
-
-| Field | Demo value |
-| --- | --- |
-| Email | `alya@eventflow.example` |
-| Alternative crew ID | `EF-024` |
-| Password | `EventFlow24` |
-
-## Demo walkthrough
-
-1. Sign in and inspect the dashboard (8/12 tasks, 67% progress).
-2. Open Tasks and complete Distribute wristbands. Return Home to see 9/12 and 75% progress.
-3. Open Alerts, filter by category and acknowledge the schedule change from 19:30 to 19:45.
-4. Explore Rundown and the Crew Directory, then copy a demo contact detail.
-5. Open Profile and log out. Clear app storage to reset demo data.
-
-## Technical specifications
-
-| Component | Technology |
-| --- | --- |
-| Language / UI | Java / XML |
-| IDE | Android Studio Ladybug or newer |
-| Local storage | SharedPreferences |
-| Build | Gradle 8.9 / Android Gradle Plugin 8.7.3 |
-| Java | Full JDK 17 |
-| SDK | Compile 35 / Target 34 / Minimum 24 |
-
-### Run from source
-
-Open the folder containing `settings.gradle` in Android Studio. Select a full JDK 17, install SDK Platform 35, Build-Tools 34.0.0 and Platform-Tools, then sync Gradle and run the `app` configuration. Initial dependency downloads require internet access.
-
-On Windows:
-
-```powershell
-.\gradlew.bat assembleDebug testDebugUnitTest lintDebug
-```
-
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Testing and verification
-
-The development build report records eight passing Robolectric test runs across API 24 and 35, zero lint errors and two warnings, APK signature verification, a clean-extraction build and an API 24 emulator smoke test. The project owner also reports successful installation and launch on a physical Android phone; a full physical-device test matrix has not been documented.
-
-## Scope and limitations
-
-This is an offline, frontend-only academic prototype using bundled sample data. It has no backend, database, production authentication, push notification service or cross-device synchronization. Live labels and schedule updates represent a simulated event scenario. The APK is a classroom debug build, not a production release.
-
-## Academic project
-
-President University — Information Systems — UI/UX Design, 2026.
-
