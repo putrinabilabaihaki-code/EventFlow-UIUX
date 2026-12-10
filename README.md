@@ -1,4 +1,10 @@
-# EventFlow v2.0.1
+# EventFlow v2.0.1 — Group 4 UI/UX
+
+**Final submission | President University, 2026**
+
+[Final Figma design (V1 and V2.0.1)](https://www.figma.com/design/DmHuQE2YXvOmKZxgiKShe5) · [Download final APK](docs/demo/EventFlow-Group%204-UIUX.apk)
+
+The final improvement addresses lecturer feedback through coordinator-controlled event enrollment. Crew members do not self-enroll.
 
 Native Android classroom prototype for President University’s Information Systems program. Administrators create accounts, event coordinators manage staffing and event operations, and crew members see their assigned events, tasks, and updates.
 
@@ -80,7 +86,7 @@ Intervals have an inclusive start and exclusive end for conflict checks, so cons
 
 Use a full JDK 17 and Android SDK Platform 35 with Build-Tools 34.0.0. Install the debug APK produced at `app/build/outputs/apk/debug/app-debug.apk`. If upgrading an install signed with a different debug key, test on a fresh emulator to preserve the original installation’s app data.
 
-[Download the v2.0.1 debug APK](docs/demo/EventFlow-v2.0.1-debug.apk). The previous [v2.0 APK](docs/demo/EventFlow-v2.0-debug.apk) and [v2.0 clean rebuild](docs/demo/EventFlow-v2.0-debug-clean-rebuild.apk) remain available.
+[Download EventFlow-Group 4-UIUX.apk](docs/demo/EventFlow-Group%204-UIUX.apk) — final V2.0.1 classroom debug build. Earlier builds are retained for development history.
 
 See [v2.0.1 verification and preservation checklist](docs/v2.0.1-verification.md) for results, checksum, and emulator captures.
 
