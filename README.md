@@ -75,7 +75,7 @@ Use a full JDK 17 and Android SDK Platform 35 with Build-Tools 34.0.0. Install t
 
 [Download the v2.0 debug APK](docs/demo/EventFlow-v2.0-debug.apk). SHA-256 `947f6a713f963daafbe60d398f86e8eed0f934724d7fe6522241cfa3b6c714f7`.
 
-<!-- emulator-verification -->
+**Native emulator smoke check:** on API 24, the coordinator inspected unavailable and overlapping candidates, saved a three-person roster and published the event. After installing the final debug APK with the demo data intact, Alya signed in, opened the published event and retained access after restarting the app. The full task-completion and alert-acknowledgment handoff was verified through the automated UI tests. Coordinator screenshots were captured during the earlier v2 emulator smoke run. The crew capture shows the final APK.
 
 ### Changed files
 
@@ -88,10 +88,23 @@ Use a full JDK 17 and Android SDK Platform 35 with Build-Tools 34.0.0. Install t
 | `EventFlowTest.java`, `CoordinatorStoreTest.java` | Legacy, eligibility, persistence, and cross-role workflow tests |
 | `app/build.gradle`, `gradlew` | v2 version metadata and executable wrapper |
 | `README.md`, `docs/demo/EventFlow-v2.0-debug.apk` | Demo, architecture, verification, limitations and the built debug APK |
+| `docs/screenshots/v2/` | Actual API 24 emulator captures |
 
 ## Known limitations
 
 EventFlow is a single-device demonstration. Crew data and availability are seeded, and Alya is the only crew login. Other profiles demonstrate roster and eligibility decisions. The prototype supports single-day events with local 24-hour times. It does not synchronize devices, send push notifications, or enforce production authentication or authorization.
+
+## Coordinator emulator captures
+
+| Dashboard | Requirements | Eligible candidates |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2/01-coordinator-dashboard.webp" width="220" alt="Coordinator dashboard"> | <img src="docs/screenshots/v2/02-crew-requirements.webp" width="220" alt="Stage crew requirement"> | <img src="docs/screenshots/v2/03-eligible-candidates.webp" width="220" alt="Eligible and recommended crew candidates"> |
+
+| Conflict explanation | Confirmed roster | Published event |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2/04-schedule-conflict.webp" width="220" alt="Why Raka has a schedule conflict"> | <img src="docs/screenshots/v2/05-confirmed-roster.webp" width="220" alt="Three assigned Stage crew members"> | <img src="docs/screenshots/v2/06-published-event.webp" width="220" alt="Published Campus Arts Festival"> |
+
+<img src="docs/screenshots/v2/07-crew-published-event.webp" width="220" alt="Alya’s dashboard for the published Campus Arts Festival">
 
 ## Original crew screens
 
