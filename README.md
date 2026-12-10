@@ -1,4 +1,4 @@
-# EventFlow v2.0.1 — Group 4 UI/UX
+# EventFlow — Group 4 UI/UX
 
 **Final submission | President University, 2026**
 
