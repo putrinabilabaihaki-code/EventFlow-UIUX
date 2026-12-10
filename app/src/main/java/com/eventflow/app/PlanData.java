@@ -11,7 +11,7 @@ final class PlanData {
             "Stage", "Logistics", "Security", "Registration", "Technical / Audio Visual",
             "Documentation", "General Operations");
 
-    enum Role { CREW, COORDINATOR }
+    enum Role { CREW, COORDINATOR, ADMIN }
 
     enum EventStatus {
         DRAFT("Draft"), PUBLISHED("Published"), IN_PROGRESS("In Progress"), COMPLETED("Completed");
@@ -86,7 +86,7 @@ final class PlanData {
                  String location, String reason) {}
 
     static final List<Member> MEMBERS = Arrays.asList(
-            member("024", "Alya Putri", "alya", 0, "", "08:00", "23:59", true,
+            member("024", "Alya Maesaroh", "alya", 0, "", "08:00", "23:59", true,
                     STAGE_SKILL, "Cue coordination"),
             member("025", "Maya Anggraini", "maya", 0, "", "08:00", "23:59", true,
                     STAGE_SKILL, "Props handling"),

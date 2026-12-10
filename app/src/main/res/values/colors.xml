@@ -1,13 +1,15 @@
 <resources>
-    <color name="navy">#101B29</color>
-    <color name="panel">#223044</color>
-    <color name="turquoise">#80DCDC</color>
-    <color name="white">#FFFFFF</color>
-    <color name="ink">#142239</color>
-    <color name="muted">#56677A</color>
-    <color name="on_dark_muted">#AAB9CA</color>
-    <color name="red">#A63747</color>
-    <color name="rose">#FBEEEE</color>
-    <color name="pale">#EEF4F8</color>
-    <color name="line">#E8EDF1</color>
+    <color name="navy">#080F1C</color>
+    <color name="panel">#131F30</color>
+    <color name="turquoise">#62E4D5</color>
+    <color name="periwinkle">#9DB8FF</color>
+    <color name="amber">#F6C57B</color>
+    <color name="white">#F5FAFF</color>
+    <color name="ink">#F5FAFF</color>
+    <color name="muted">#8FA3BA</color>
+    <color name="on_dark_muted">#8FA3BA</color>
+    <color name="red">#F2A0AB</color>
+    <color name="rose">#402C3B</color>
+    <color name="pale">#1A3040</color>
+    <color name="line">#223249</color>
 </resources>

@@ -48,6 +48,61 @@ public class CoordinatorStoreTest {
     }
 
     @Test
+    public void adminCreatesPersistentAccountsWithRoleAndAssignmentIsolation() {
+        String password = "NewDemo123!";
+        assertTrue(store.signIn(LocalAccounts.ADMIN_LOGIN, EventData.PASSWORD));
+        assertEquals("EventFlow Admin", store.account().name());
+        assertThrows(IllegalArgumentException.class, store::events);
+        LocalAccounts accounts = store.accounts;
+        assertThrows(IllegalArgumentException.class, () -> accounts.create("Copy", "  EF-024 ",
+                Role.CREW, STAGE, "", "08:00", "23:59", password, password));
+        assertThrows(IllegalArgumentException.class, () -> accounts.create("Crew", "crew-test",
+                Role.CREW, STAGE, "", "08:00", "23:59", password, "Mismatch"));
+        assertThrows(IllegalArgumentException.class, () -> accounts.create("Admin copy", "admin2",
+                Role.ADMIN, "", "", "", "", password, password));
+        accounts.create("New Coordinator", "  Coordinator-Test  ", Role.COORDINATOR, "",
+                "", "", "", password, password);
+        String crewId = accounts.create("New Stage Crew", "crew-test", Role.CREW, STAGE,
+                STAGE_SKILL, "08:00", "23:59", password, password).id();
+        assertThrows(IllegalArgumentException.class, () -> accounts.create("Duplicate", " CREW-TEST ",
+                Role.CREW, STAGE, "", "08:00", "23:59", password, password));
+        assertEquals(5, accounts.directory().size());
+        String saved = prefs.getString("account.v1." + crewId, "");
+        assertTrue(saved.contains("\"salt\""));
+        assertTrue(saved.contains("\"hash\""));
+        assertFalse(saved.contains(password));
+
+        store.signOut();
+        store = new EventStore(prefs);
+        assertTrue(store.signIn(" CREW-TEST ", password));
+        assertEquals(crewId, store.account().id());
+        assertTrue(store.crewEvents().isEmpty());
+        assertEquals(0, store.selectedEvent());
+        assertThrows(IllegalArgumentException.class, store::events);
+        assertThrows(IllegalArgumentException.class, store.accounts::directory);
+
+        store.signOut();
+        assertTrue(store.signIn("COORDINATOR-TEST", password));
+        assertEquals(Role.COORDINATOR, store.role());
+        assertThrows(IllegalArgumentException.class, store.accounts::directory);
+        assertEquals("New Stage Crew", store.member(crewId).name());
+        decision(crewId, Eligibility.ELIGIBLE);
+        store.assignCrew(PLANNING_EVENT, STAGE, Collections.singletonList(crewId), null);
+        int task = createTask(crewId);
+        store.advanceEvent(PLANNING_EVENT);
+        store.signOut();
+
+        store = new EventStore(prefs);
+        assertTrue(store.signIn("crew-test", password));
+        assertEquals(PLANNING_EVENT, store.selectedEvent());
+        assertEquals(task, store.taskList(PLANNING_EVENT).get(0).id());
+        store.signOut();
+        crew();
+        assertFalse(store.crewEvents().stream().anyMatch(event -> event.id() == PLANNING_EVENT));
+        assertEquals("Alya Maesaroh", store.account().name());
+    }
+
+    @Test
     public void eventAndRequirementsRejectInvalidOrDuplicateInput() {
         coordinator();
         assertThrows(IllegalArgumentException.class,
@@ -173,7 +228,7 @@ public class CoordinatorStoreTest {
 
         coordinator();
         assertEquals(0, store.acknowledgedCount(PLANNING_EVENT, alert.id()));
-        assertTrue(store.receiptSummary(PLANNING_EVENT, alert.id()).contains("Alya Putri · Read"));
+        assertTrue(store.receiptSummary(PLANNING_EVENT, alert.id()).contains("Alya Maesaroh · Read"));
         crew();
         store.updateCrewAlert(PLANNING_EVENT, alert.id(), EventStore.ACKNOWLEDGED);
         coordinator();
@@ -181,7 +236,7 @@ public class CoordinatorStoreTest {
         assertEquals(3, store.rosterSize(PLANNING_EVENT));
         assertEquals(TaskStatus.COMPLETED, store.task(PLANNING_EVENT, alyaTask).status());
         assertEquals(1, store.acknowledgedCount(PLANNING_EVENT, alert.id()));
-        assertTrue(store.receiptSummary(PLANNING_EVENT, alert.id()).contains("Alya Putri · Acknowledged"));
+        assertTrue(store.receiptSummary(PLANNING_EVENT, alert.id()).contains("Alya Maesaroh · Acknowledged"));
 
         store.reset();
         store = new EventStore(prefs);

@@ -21,19 +21,20 @@ import static com.eventflow.app.PlanData.*;
 final class EventStore {
     private static final String STATE = "planning.v2";
     private static final String BACKUP = "planning.v2.backup";
-    private static final String SESSION = "session.role";
     private static final int SCHEMA = 1;
     static final int UNREAD = 0;
     static final int READ = 1;
     static final int ACKNOWLEDGED = 2;
 
     private final SharedPreferences prefs;
+    final LocalAccounts accounts;
     private JSONObject data;
     private String lastGood;
     private String notice = "";
 
     EventStore(SharedPreferences prefs) {
         this.prefs = prefs;
+        accounts = new LocalAccounts(prefs);
         String stored = preference(STATE);
         if (stored == null && !prefs.contains(STATE)) {
             data = DemoPlan.seed(prefs);
@@ -61,7 +62,7 @@ final class EventStore {
         return value instanceof String ? (String) value : null;
     }
 
-    private static JSONObject decode(String saved) {
+    private JSONObject decode(String saved) {
         if (saved == null) return null;
         try {
             JSONObject parsed = new JSONObject(saved);
@@ -130,32 +131,24 @@ final class EventStore {
 
     boolean canWrite() { return lastGood != null || !prefs.contains(STATE); }
 
-    Role role() {
-        String role = preference(SESSION);
-        if (Role.COORDINATOR.name().equals(role)) return Role.COORDINATOR;
-        if (Role.CREW.name().equals(role)
-                || (!prefs.contains(SESSION) && Boolean.TRUE.equals(prefs.getAll().get("login")))) {
-            return Role.CREW;
-        }
-        return null;
-    }
+    LocalAccounts.Account account() { return accounts.current(); }
 
-    boolean signedIn() { return role() != null; }
+    Role role() { return account() == null ? null : account().role(); }
 
-    boolean signIn(String id, String password) {
-        if (!EventData.PASSWORD.equals(password)) return false;
-        String account = id.trim();
-        Role role;
-        if (COORDINATOR_EMAIL.equalsIgnoreCase(account)) role = Role.COORDINATOR;
-        else if (EventData.EMAIL.equalsIgnoreCase(account) || EventData.CREW_ID.equalsIgnoreCase(account)) {
-            role = Role.CREW;
-        } else return false;
-        prefs.edit().putString(SESSION, role.name()).remove("login").apply();
-        return true;
-    }
+    boolean signedIn() { return account() != null; }
 
-    void signOut() {
-        prefs.edit().remove(SESSION).remove("login").apply();
+    boolean signIn(String id, String password) { return accounts.signIn(id, password); }
+
+    void signOut() { accounts.signOut(); }
+
+    private String crewId() { return role() == Role.CREW ? account().id() : ""; }
+
+    Member member(String id) { return accounts.member(id); }
+
+    List<Member> members() { return accounts.members(); }
+
+    private String selectedEventKey() {
+        return EventData.CREW_ID.equals(crewId()) ? "selectedEvent" : "selectedEvent." + crewId();
     }
 
     void reset() {
@@ -196,7 +189,7 @@ final class EventStore {
 
     int selectedEvent() {
         List<Event> events = crewEvents();
-        Object saved = prefs.getAll().get("selectedEvent");
+        Object saved = prefs.getAll().get(selectedEventKey());
         if (saved instanceof Integer) {
             for (Event event : events) if (event.id() == (Integer) saved) return event.id();
         }
@@ -205,7 +198,7 @@ final class EventStore {
 
     void selectEvent(int id) {
         requireCrewEvent(id);
-        prefs.edit().putInt("selectedEvent", id).apply();
+        prefs.edit().putInt(selectedEventKey(), id).apply();
     }
 
     List<Event> events() {
@@ -223,7 +216,7 @@ final class EventStore {
         List<Event> result = new ArrayList<>();
         if (role() != Role.CREW) return result;
         for (Event event : allEvents()) {
-            if (event.visibleToCrew() && assignment(event.id(), EventData.CREW_ID) != null) result.add(event);
+            if (event.visibleToCrew() && assignment(event.id(), crewId()) != null) result.add(event);
         }
         return result;
     }
@@ -241,7 +234,7 @@ final class EventStore {
 
     private void requireCrewEvent(int id) {
         if (role() != Role.CREW || !requireEvent(id).visibleToCrew()
-                || assignment(id, EventData.CREW_ID) == null) {
+                || assignment(id, crewId()) == null) {
             throw invalid("This event is not assigned to your crew account.");
         }
     }
@@ -480,7 +473,7 @@ final class EventStore {
         List<Task> result = new ArrayList<>();
         for (JSONObject item : related("tasks", eventId)) {
             Task task = readTask(item);
-            if (role() == Role.COORDINATOR || EventData.CREW_ID.equals(task.crewId())) result.add(task);
+            if (role() == Role.COORDINATOR || crewId().equals(task.crewId())) result.add(task);
         }
         return result;
     }
@@ -587,7 +580,7 @@ final class EventStore {
         event(eventId);
         List<Alert> result = new ArrayList<>();
         for (JSONObject item : related("alerts", eventId)) {
-            if (role() == Role.COORDINATOR || item.optJSONObject("recipients").has(EventData.CREW_ID)) {
+            if (role() == Role.COORDINATOR || item.optJSONObject("recipients").has(crewId())) {
                 result.add(readAlert(item));
             }
         }
@@ -644,7 +637,7 @@ final class EventStore {
     int crewAlertStatus(int eventId, int id) {
         requireCrewEvent(eventId);
         alert(eventId, id);
-        return recipientStatuses(id).optInt(EventData.CREW_ID);
+        return recipientStatuses(id).optInt(crewId());
     }
 
     void updateCrewAlert(int eventId, int id, int status) {
@@ -652,7 +645,7 @@ final class EventStore {
         if (status != READ && status != ACKNOWLEDGED) throw invalid("Invalid alert status.");
         if (status <= previous) return;
         writable();
-        put(recipientStatuses(id), EventData.CREW_ID, status);
+        put(recipientStatuses(id), crewId(), status);
         save();
     }
 
@@ -675,12 +668,25 @@ final class EventStore {
         return result;
     }
 
+    String crewAcknowledgmentProgress(int eventId, String crewId) {
+        coordinator();
+        int received = 0;
+        int acknowledged = 0;
+        for (Alert alert : alertList(eventId)) {
+            JSONObject recipients = recipientStatuses(alert.id());
+            if (!recipients.has(crewId)) continue;
+            received++;
+            if (recipients.optInt(crewId) == ACKNOWLEDGED) acknowledged++;
+        }
+        return acknowledged + " of " + received + " alerts acknowledged";
+    }
+
     String receiptSummary(int eventId, int alertId) {
         coordinator();
         alert(eventId, alertId);
         JSONObject recipients = recipientStatuses(alertId);
         List<String> rows = new ArrayList<>();
-        for (Member member : MEMBERS) {
+        for (Member member : members()) {
             if (!recipients.has(member.id())) continue;
             int receipt = recipients.optInt(member.id());
             String status = receipt == ACKNOWLEDGED ? "Acknowledged" : receipt == READ ? "Read" : "Unread";

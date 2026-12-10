@@ -65,7 +65,7 @@ public class EventFlowTest {
         restart();
         assertTrue(store().signedIn());
         assertNotNull(find("8/12"));
-        click("Alya Putri, Profile");
+        click("Alya Maesaroh, Profile");
         click("Log out");
         AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -152,11 +152,53 @@ public class EventFlowTest {
     }
 
     @Test
+    public void adminFormCreatesBothAccountTypesAndNewCrewCanSignIn() {
+        signIn(LocalAccounts.ADMIN_LOGIN);
+        assertNotNull(find("Account management"));
+        assertNull(find("Events"));
+        click("+  Create account");
+        rootField("Full name").setText("Stage Test Crew");
+        rootField("Email / login ID").setText("stage-test");
+        Spinner division = activity.findViewById(find("Division").getLabelFor());
+        for (int option = 0; option < division.getCount(); option++) {
+            if ("Stage".equals(division.getItemAtPosition(option))) division.setSelection(option);
+        }
+        rootField("Password").setText(EventData.PASSWORD);
+        rootField("Confirm password").setText("Different");
+        click("+  Create account");
+        assertNotNull(find("Passwords do not match."));
+        rootField("Confirm password").setText(EventData.PASSWORD);
+        click("+  Create account");
+        assertNotNull(find("Stage Test Crew"));
+
+        click("+  Create account");
+        setSpinner("Role", 1);
+        rootField("Full name").setText("Test Coordinator");
+        rootField("Email / login ID").setText("coordinator-test");
+        rootField("Password").setText(EventData.PASSWORD);
+        rootField("Confirm password").setText(EventData.PASSWORD);
+        click("+  Create account");
+        assertNotNull(find("Test Coordinator"));
+        click("Profile");
+        click("Log out");
+        confirmDialog();
+
+        signIn("stage-test");
+        assertNotNull(find("Hello, Stage Test Crew!"));
+        assertNotNull(find("No assigned events yet"));
+        assertNull(find("Account management"));
+    }
+
+    private EditText rootField(String caption) {
+        return activity.findViewById(find(caption).getLabelFor());
+    }
+
+    @Test
     public void coordinatorAndCrewCompleteTheDemoThroughTheUi() {
         signIn(PlanData.COORDINATOR_EMAIL);
-        assertNotNull(find("Event Coordinator"));
-        click("Manage Events");
-        click("2027-05-15 · Draft\nMain Stage");
+        assertNotNull(find("Your command center."));
+        click("Events");
+        click("2027-05-15 · Draft\nMain Stage\n0/3 crew");
         click("Crew requirements and roster");
         click("Edit Stage requirement");
         dialogField("Required capacity").setText("0");
@@ -183,7 +225,7 @@ public class EventFlowTest {
         assertTrue(((TextView) dialogRoot().findViewById(android.R.id.message)).getText()
                 .toString().startsWith("Schedule conflict"));
         latestDialog().dismiss();
-        for (String candidate : new String[]{"Alya Putri", "Maya Anggraini", "Faris Wijaya"}) {
+        for (String candidate : new String[]{"Alya Maesaroh", "Maya Anggraini", "Faris Wijaya"}) {
             click(candidate);
             confirmDialog();
         }
@@ -216,7 +258,8 @@ public class EventFlowTest {
         activity.onBackPressed();
         activity.onBackPressed();
         activity.onBackPressed();
-        assertNotNull(find("Event Coordinator"));
+        assertNotNull(find("Your command center."));
+        click("More");
         click("Log out");
         confirmDialog();
         signIn();
@@ -238,11 +281,13 @@ public class EventFlowTest {
         confirmDialog();
 
         signIn(PlanData.COORDINATOR_EMAIL);
+        click("More");
         click("Crew Monitoring");
         click("2027-05-15 · Published\nMain Stage");
         assertNotNull(find("3 assigned crew · 1 of 1 tasks completed"));
         assertNotNull(find("Schedule · High\n1 of 3 acknowledged"));
         restart();
+        click("More");
         click("Crew Monitoring");
         click("2027-05-15 · Published\nMain Stage");
         assertNotNull(find("3 assigned crew · 1 of 1 tasks completed"));
@@ -250,7 +295,7 @@ public class EventFlowTest {
         activity.onBackPressed();
         click("Reset Demo Data");
         confirmDialog();
-        click("Crew Selection");
+        click("Crew");
         click("2027-05-15 · Draft\nMain Stage");
         assertNotNull(find("0 of 3 assigned · Stage setup"));
     }

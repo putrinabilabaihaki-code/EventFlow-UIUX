@@ -40,6 +40,7 @@ final class CoordinatorUi {
     void draw(Screen screen, int eventId) {
         switch (screen) {
             case COORDINATOR: dashboard(); break;
+            case COORDINATOR_MORE: more(); break;
             case MANAGE_EVENTS: eventPicker(Screen.EVENT, true); break;
             case PICK_CREW: eventPicker(Screen.ROSTER, false); break;
             case PICK_TASKS: eventPicker(Screen.PLAN_TASKS, false); break;
@@ -60,40 +61,143 @@ final class CoordinatorUi {
         List<Event> events = store.events();
         int upcoming = 0, active = 0, filled = 0, required = 0, pending = 0, completed = 0, awaiting = 0;
         String now = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date());
+        Event next = null;
+        Event live = null;
+        Event openCrewEvent = null;
+        Event pendingAlertEvent = null;
+        Event pendingTaskEvent = null;
         for (Event event : events) {
             int id = event.id();
-            if (event.status() == EventStatus.IN_PROGRESS) active++;
+            if (event.status() == EventStatus.IN_PROGRESS) { active++; if (live == null) live = event; }
+            String starts = event.date() + " " + event.start();
             if ((event.status() == EventStatus.DRAFT || event.status() == EventStatus.PUBLISHED)
-                    && (event.date() + " " + event.start()).compareTo(now) >= 0) upcoming++;
-            filled += store.rosterSize(id);
-            for (Requirement requirement : store.requirements(id)) required += requirement.capacity();
+                    && starts.compareTo(now) >= 0) {
+                upcoming++;
+                if (next == null || starts.compareTo(next.date() + " " + next.start()) < 0) next = event;
+            }
+            int size = store.rosterSize(id);
+            filled += size;
+            int capacity = capacity(id);
+            required += capacity;
+            if (event.status() != EventStatus.COMPLETED && size < capacity && openCrewEvent == null) openCrewEvent = event;
             for (Task task : store.taskList(id)) {
                 if (task.status() == TaskStatus.COMPLETED) completed++;
-                else pending++;
+                else {
+                    pending++;
+                    if (pendingTaskEvent == null && event.status() != EventStatus.COMPLETED) pendingTaskEvent = event;
+                }
             }
             for (Alert alert : store.alertList(id)) {
-                awaiting += store.alertRecipientCount(id, alert.id()) - store.acknowledgedCount(id, alert.id());
+                int remaining = store.alertRecipientCount(id, alert.id()) - store.acknowledgedCount(id, alert.id());
+                awaiting += remaining;
+                if (remaining > 0 && pendingAlertEvent == null) pendingAlertEvent = event;
             }
         }
-        app.label(app.body, "Event Coordinator", 27, app.white, true);
-        app.label(app.body, "EventFlow", 15, app.lightMuted, false);
-        app.gap(app.body, 18);
-        metrics(events.size(), "Total events", upcoming, "Upcoming events");
-        metrics(active, "In progress", Math.max(0, required - filled), "Unfilled positions");
-        metrics(filled, "Assigned positions", required, "Required capacity");
-        metrics(pending, "Open tasks", completed, "Completed tasks");
-        app.label(app.body, awaiting + " alert acknowledgments pending", 15, app.turquoise, true);
-        app.gap(app.body, 16);
-        dashboardLink("Manage Events", Screen.MANAGE_EVENTS);
-        dashboardLink("Crew Selection", Screen.PICK_CREW);
-        dashboardLink("Task Assignments", Screen.PICK_TASKS);
-        dashboardLink("Rundown Management", Screen.PICK_RUNDOWN);
-        dashboardLink("Alerts", Screen.PICK_ALERTS);
-        dashboardLink("Crew Monitoring", Screen.PICK_MONITOR);
-        action("Log out", app::confirmLogout);
+        app.workspace("Your command center.", "Hello, " + store.account().name());
+        Event featured = live == null ? next : live;
+        if (featured == null) {
+            LinearLayout empty = app.hero("Events", "No upcoming events", "Open Events to plan your next event.");
+            app.add(empty, app.button("Manage Events", () -> app.selectTab(Screen.MANAGE_EVENTS)));
+        } else {
+            int id = featured.id();
+            int assigned = store.rosterSize(id);
+            int capacity = capacity(id);
+            LinearLayout hero = app.hero(live == null ? "Upcoming event" : "Active event", featured.name(),
+                    featured.date() + " · " + featured.start() + "–" + featured.end()
+                            + "\n" + featured.venue() + " · " + featured.status().label);
+            app.ring(hero, assigned, capacity, assigned + " of " + capacity + " crew confirmed",
+                    remainingPositions(assigned, capacity));
+            for (Requirement requirement : store.requirements(id)) {
+                if (store.filled(id, requirement.division()) < requirement.capacity()) {
+                    app.label(hero, requirement.division() + " needs crew", 13, app.amber, false);
+                    app.gap(hero, 8);
+                    break;
+                }
+            }
+            app.add(hero, app.button("Manage event  →", () -> app.open(Screen.EVENT, id)));
+        }
+        app.section("Operations pulse");
+        metrics("" + events.size(), upcoming + " upcoming · " + active + " active", app.turquoise,
+                "" + Math.max(0, required - filled), "Open positions · " + filled + "/" + required + " filled", app.amber);
+        int total = pending + completed;
+        metrics((total == 0 ? 0 : Math.round(100f * completed / total)) + "%",
+                "Task completion · " + completed + "/" + total, app.periwinkle,
+                "" + awaiting, "Pending responses", app.red);
+
+        app.section("Needs attention");
+        if (openCrewEvent == null && pendingAlertEvent == null && pendingTaskEvent == null) {
+            empty("No outstanding issues.");
+        }
+        attention(openCrewEvent, "Complete crew allocation", Screen.ROSTER, app.amber);
+        attention(pendingAlertEvent, "Review alert responses", Screen.PLAN_ALERTS, app.red);
+        attention(pendingTaskEvent, "Review outstanding tasks", Screen.PLAN_TASKS, app.periwinkle);
+
+        app.section("Upcoming rundown");
+        if (featured == null) empty("No featured event.");
+        else {
+            int id = featured.id();
+            List<Rundown> entries = store.rundown(id);
+            int shown = 0;
+            for (Rundown entry : entries) {
+                if ((featured.date() + " " + entry.time()).compareTo(now) < 0) continue;
+                row(app.body, R.drawable.ic_clock, entry.time() + "  " + entry.title(), entry.location(),
+                        () -> app.open(Screen.PLAN_RUNDOWN, id));
+                if (++shown == 4) break;
+            }
+            if (shown == 0) empty("No upcoming activities for this event.");
+            app.textAction(app.body, "View all rundown entries", () -> app.open(Screen.PLAN_RUNDOWN, id));
+        }
+        app.section("Crew allocation");
+        if (featured == null || store.requirements(featured.id()).isEmpty()) empty("No crew requirements to show.");
+        else for (Requirement requirement : store.requirements(featured.id())) {
+            int assigned = store.filled(featured.id(), requirement.division());
+            int color = assigned < requirement.capacity() ? app.amber : app.turquoise;
+            LinearLayout tile = app.surface(app.body);
+            app.label(tile, requirement.division() + "  " + assigned + "/" + requirement.capacity(), 16, color, true);
+            app.label(tile, remainingPositions(assigned, requirement.capacity()), 13, app.muted, false);
+            app.progress(tile, assigned, requirement.capacity(), color);
+        }
+    }
+
+    private int capacity(int eventId) {
+        int count = 0;
+        for (Requirement requirement : store.requirements(eventId)) count += requirement.capacity();
+        return count;
+    }
+
+    private static String remainingPositions(int filled, int required) {
+        int remaining = Math.max(0, required - filled);
+        if (required == 0) return "No positions defined";
+        if (remaining == 0) return "All positions filled";
+        return remaining == 1 ? "1 position remaining" : remaining + " positions remaining";
+    }
+
+    private void attention(Event event, String title, Screen target, int color) {
+        if (event != null) app.card(app.body, R.drawable.ic_next, title, event.name(), color, app.pale,
+                false, () -> app.open(target, event.id()));
+    }
+
+    private void metrics(String first, String firstLabel, int firstColor,
+                         String second, String secondLabel, int secondColor) {
+        LinearLayout row = app.row();
+        app.metric(row, first, firstLabel, firstColor);
+        app.metric(row, second, secondLabel, secondColor);
+        app.add(app.body, row);
         app.gap(app.body, 8);
+    }
+
+    private void more() {
+        app.workspace("More", "Coordinator tools");
+        row(app.body, R.drawable.ic_tasks, "Task Assignments", "Manage event tasks",
+                () -> app.open(Screen.PICK_TASKS));
+        row(app.body, R.drawable.ic_clock, "Rundown Management", "Manage event activities",
+                () -> app.open(Screen.PICK_RUNDOWN));
+        row(app.body, R.drawable.ic_crew, "Crew Monitoring", "Review task and alert progress",
+                () -> app.open(Screen.PICK_MONITOR));
+        row(app.body, R.drawable.ic_info, "Profile", store.account().name(), () -> app.open(Screen.PROFILE));
+        app.textAction(app.body, "Log out", app::confirmLogout);
         app.textAction(app.body, "Reset Demo Data", () -> app.confirm("Reset demo data?",
-                "This will discard local events, rosters, tasks, and alert progress for both demo roles.",
+                "This will discard local events, rosters, tasks, and alert progress. Accounts will be retained.",
                 "Reset", () -> {
                     store.reset();
                     app.render();
@@ -101,27 +205,14 @@ final class CoordinatorUi {
                 }));
     }
 
-    private void metrics(int first, String firstLabel, int second, String secondLabel) {
-        LinearLayout row = app.row();
-        app.metric(row, Integer.toString(first), firstLabel, app.turquoise);
-        app.metric(row, Integer.toString(second), secondLabel, app.turquoise);
-        app.add(app.body, row);
-        app.gap(app.body, 8);
-    }
-
-    private void dashboardLink(String label, Screen screen) {
-        action(label, () -> app.open(screen));
-        app.gap(app.body, 8);
-    }
-
     private void eventPicker(Screen target, boolean create) {
         if (create) action("Create event", () -> eventForm(null));
         app.gap(app.body, 12);
         List<Event> events = store.events();
         for (Event event : events) {
-            row(app.body, R.drawable.ic_calendar, event.name(),
-                    event.date() + " · " + event.status().label + "\n" + event.venue(),
-                    () -> app.open(target, event.id()));
+            String description = event.date() + " · " + event.status().label + "\n" + event.venue();
+            if (create) description += "\n" + store.rosterSize(event.id()) + "/" + capacity(event.id()) + " crew";
+            row(app.body, R.drawable.ic_calendar, event.name(), description, () -> app.open(target, event.id()));
         }
         if (events.isEmpty()) empty("No events yet. Create your first event in Manage Events.");
     }
@@ -183,28 +274,46 @@ final class CoordinatorUi {
         eventHeading(event);
         boolean editable = event.status() != EventStatus.COMPLETED;
         List<Requirement> requirements = store.requirements(event.id());
+        int needed = capacity(event.id());
+        int assigned = store.rosterSize(event.id());
+        LinearLayout staffing = app.hero("Event staffing", "Staffing overview", event.date());
+        app.ring(staffing, assigned, needed, assigned + " of " + needed + " positions",
+                remainingPositions(assigned, needed));
+        if (editable && !requirements.isEmpty()) {
+            Requirement firstOpen = requirements.get(0);
+            for (Requirement requirement : requirements) {
+                if (store.filled(event.id(), requirement.division()) < requirement.capacity()) {
+                    firstOpen = requirement;
+                    break;
+                }
+            }
+            Requirement target = firstOpen;
+            app.add(staffing, app.button("Evaluate crew  →", () -> selection(event, target, null)));
+        }
+        app.section("Crew requirements");
         if (editable && requirements.size() < DIVISIONS.size()) {
             action("Add crew requirement", () -> requirementForm(event, null));
         }
         if (requirements.isEmpty()) empty("Add a division, capacity, and required skill to evaluate candidates.");
         for (Requirement requirement : requirements) {
-            app.gap(app.body, 12);
-            app.label(app.body, requirement.division(), 18, app.ink, true);
-            app.label(app.body, requirementSummary(event, requirement), 14, app.muted, false);
+            LinearLayout divisionCard = app.surface(app.body);
+            int crewCount = store.filled(event.id(), requirement.division());
+            int color = crewCount < requirement.capacity() ? app.amber : app.turquoise;
+            app.label(divisionCard, requirement.division(), 17, color, true);
+            app.label(divisionCard, requirementSummary(event, requirement), 14, app.muted, false);
+            app.progress(divisionCard, crewCount, requirement.capacity(), color);
             if (editable) {
-                app.textAction(app.body, "Evaluate " + requirement.division() + " crew",
+                app.textAction(divisionCard, "Evaluate " + requirement.division() + " crew",
                         () -> selection(event, requirement, null));
-                app.textAction(app.body, "Edit " + requirement.division() + " requirement",
+                app.textAction(divisionCard, "Edit " + requirement.division() + " requirement",
                         () -> requirementForm(event, requirement));
             }
         }
-
-        app.gap(app.body, 20);
-        app.label(app.body, "Confirmed roster", 19, app.ink, true);
+        app.section("Confirmed roster");
         List<Assignment> roster = store.roster(event.id());
         if (roster.isEmpty()) empty("No crew assigned yet.");
         for (Assignment assignment : roster) {
-            Member member = member(assignment.crewId());
+            Member member = store.member(assignment.crewId());
             row(app.body, R.drawable.ic_crew, member.name(), member.id() + " · " + assignment.division(),
                     () -> rosterMember(event, member, requirements));
         }
@@ -274,11 +383,10 @@ final class CoordinatorUi {
         app.body.removeAllViews();
         app.onCoordinatorSubscreen(() -> app.render());
         ((View) app.body.getParent()).scrollTo(0, 0);
-        eventHeading(event);
-        app.label(app.body, requirement.division() + " crew", 20, app.ink, true);
+        app.workspace("Evaluate crew", event.name() + " · " + requirement.division());
         app.label(app.body, requirementSummary(event, requirement), 14, app.muted, false);
         if (replacing != null) {
-            app.label(app.body, "Replacing " + member(replacing).name(), 15, app.red, true);
+            app.label(app.body, "Replacing " + store.member(replacing).name(), 15, app.red, true);
         }
         app.textAction(app.body, "Return to roster", app::render);
         EditText search = field(app.body, "Search by name or crew ID", "");
@@ -295,7 +403,7 @@ final class CoordinatorUi {
         List<String> divisions = withFirst("All divisions", DIVISIONS);
         Spinner division = choice(filters, "Filter by division", divisions, "All divisions");
         List<String> skills = new ArrayList<>();
-        for (Member member : MEMBERS) for (String skill : member.skills()) if (!skills.contains(skill)) skills.add(skill);
+        for (Member member : store.members()) for (String skill : member.skills()) if (!skills.contains(skill)) skills.add(skill);
         Collections.sort(skills);
         Spinner skill = choice(filters, "Filter by skill", withFirst("All skills", skills), "All skills");
         Spinner availability = choice(filters, "Filter by availability",
@@ -321,7 +429,7 @@ final class CoordinatorUi {
                             () -> store.assignCrew(event.id(), requirement.division(), new ArrayList<>(picked), replacing),
                             "Crew roster updated"));
         }));
-        app.gap(app.body, 14);
+        app.section("Candidate eligibility");
         LinearLayout results = app.column();
         app.add(app.body, results);
 
@@ -329,7 +437,7 @@ final class CoordinatorUi {
             results.removeAllViews();
             selectionCount.setText(app.getString(R.string.crew_selection_count, picked.size(), Math.max(0, capacity)));
             String query = value(search).toLowerCase(Locale.ROOT);
-            for (Member member : MEMBERS) {
+            for (Member member : store.members()) {
                 Decision decision = store.eligibility(event.id(), requirement.division(), member.id(), replacing);
                 if (!member.name().toLowerCase(Locale.ROOT).contains(query)
                         && !member.id().toLowerCase(Locale.ROOT).contains(query)) continue;
@@ -344,10 +452,12 @@ final class CoordinatorUi {
                 String status = checked ? "Selected" : decision.status().label;
                 if (decision.selectable() && !checked) status += " · Recommended";
                 String subtitle = member.id() + " · " + member.division() + "\n" + status
-                        + "\n" + decision.reason();
+                        + "\n" + decision.reason() + "\n" + member.availability().summary()
+                        + (member.skills().isEmpty() ? "" : " · " + android.text.TextUtils.join(", ", member.skills()));
+                int color = decision.selectable() || decision.status() == Eligibility.ASSIGNED ? app.turquoise
+                        : decision.status() == Eligibility.CONFLICT ? app.red : app.amber;
                 app.card(results, R.drawable.ic_crew, member.name(), subtitle,
-                        decision.selectable() || decision.status() == Eligibility.ASSIGNED ? app.ink : app.red,
-                        decision.selectable() ? app.pale : app.rose, false,
+                        color, color == app.red ? app.rose : app.pale, false,
                         () -> candidate(event, requirement, replacing, capacity, picked, member, decision,
                                 () -> refreshSelection(results)));
             }
@@ -393,7 +503,7 @@ final class CoordinatorUi {
 
     private List<String> memberNames(Iterable<String> ids) {
         List<String> names = new ArrayList<>();
-        for (String id : ids) names.add(member(id).name());
+        for (String id : ids) names.add(store.member(id).name());
         return names;
     }
 
@@ -403,7 +513,7 @@ final class CoordinatorUi {
         List<Task> tasks = store.taskList(event.id());
         if (tasks.isEmpty()) empty("No tasks yet. Create a task for this event.");
         for (Task task : tasks) {
-            Member assigned = member(task.crewId());
+            Member assigned = store.member(task.crewId());
             row(app.body, R.drawable.ic_tasks, task.title(), task.status().label + " · " + task.priority()
                             + " · " + task.deadline() + "\n" + (assigned == null ? "Unassigned" : assigned.name()),
                     event.status() == EventStatus.COMPLETED ? null : () -> taskForm(event, task));
@@ -429,7 +539,7 @@ final class CoordinatorUi {
             for (Assignment assignment : roster) {
                 if (assignment.division().equals(selected(division))) {
                     assigneeIds.add(assignment.crewId());
-                    Member member = member(assignment.crewId());
+                    Member member = store.member(assignment.crewId());
                     names.add(member.name() + " · " + member.id());
                 }
             }
@@ -517,7 +627,7 @@ final class CoordinatorUi {
         ids.add("");
         names.add("All assigned crew");
         for (Assignment assignment : store.roster(event.id())) {
-            Member member = member(assignment.crewId());
+            Member member = store.member(assignment.crewId());
             ids.add(member.id());
             names.add(member.name() + " · " + member.id());
         }
@@ -537,7 +647,7 @@ final class CoordinatorUi {
                 + tasks.size() + " tasks completed", 16, app.ink, true);
         app.gap(app.body, 12);
         for (Assignment assignment : store.roster(id)) {
-            Member member = member(assignment.crewId());
+            Member member = store.member(assignment.crewId());
             int done = 0;
             int count = 0;
             for (Task task : tasks) {
@@ -547,7 +657,8 @@ final class CoordinatorUi {
                 }
             }
             row(app.body, R.drawable.ic_crew, member.name(), member.division() + " · " + done
-                    + " of " + count + " tasks completed", null);
+                    + " of " + count + " tasks completed\n"
+                    + store.crewAcknowledgmentProgress(id, member.id()), null);
         }
         app.gap(app.body, 14);
         app.label(app.body, "Alert acknowledgment", 19, app.ink, true);
@@ -586,18 +697,7 @@ final class CoordinatorUi {
     }
 
     private EditText field(LinearLayout parent, String label, String value) {
-        TextView caption = app.text(label, 14, app.ink, true);
-        EditText input = new EditText(app);
-        input.setId(View.generateViewId());
-        caption.setLabelFor(input.getId());
-        app.add(parent, caption);
-        input.setMinHeight(app.dp(48));
-        input.setTextSize(16);
-        input.setSingleLine();
-        input.setText(value);
-        app.add(parent, input);
-        app.gap(parent, 8);
-        return input;
+        return app.input(parent, label, value, InputType.TYPE_CLASS_TEXT);
     }
 
     private Spinner choice(LinearLayout parent, String label, List<String> choices, String initial) {
@@ -607,6 +707,8 @@ final class CoordinatorUi {
         caption.setLabelFor(spinner.getId());
         app.add(parent, caption);
         spinner.setMinimumHeight(app.dp(48));
+        spinner.setBackground(app.shape(app.panel, 14, app.line));
+        app.padding(spinner, 10, 0, 10, 0);
         bind(spinner, choices, Math.max(choices.indexOf(initial), 0));
         app.add(parent, spinner);
         return spinner;
