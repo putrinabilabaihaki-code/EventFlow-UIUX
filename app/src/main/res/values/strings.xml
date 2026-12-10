@@ -8,4 +8,8 @@
     <string name="sign_in">Sign In</string>
     <string name="login_help">Don’t have an account? Contact your Event Admin.</string>
     <string name="demo_login_error">Enter the demo email or crew ID and password.</string>
+    <string name="show_crew_filters">Show filters</string>
+    <string name="hide_crew_filters">Hide filters</string>
+    <string name="crew_selection_count">%1$d selected · %2$d positions available</string>
+    <string name="publish_rundown_alert">Publish a schedule alert to the assigned crew</string>
 </resources>
