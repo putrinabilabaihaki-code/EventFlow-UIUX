@@ -88,13 +88,26 @@ Use a full JDK 17 and Android SDK Platform 35 with Build-Tools 34.0.0. Install t
 
 [Download EventFlow-Group 4-UIUX.apk](docs/demo/EventFlow-Group%204-UIUX.apk) — final V2.0.1 classroom debug build. Earlier builds are retained for development history.
 
-See [v2.0.1 verification and preservation checklist](docs/v2.0.1-verification.md) for results, checksum, and emulator captures.
+See [v2.0.1 verification and preservation checklist](docs/v2.0.1-verification.md) for build checks and known capture limitations. The final development report records 30 passing Robolectric runs across API 24/35, zero lint errors, and four warnings; the on-device screenshot gallery was collected separately.
 
 ## Known limitations
 
 EventFlow stores accounts and event operations on the device for the classroom demo. It supports single-day events and local 24-hour times. Cross-device synchronization and push notifications require services outside this prototype. Local authentication and role checks demonstrate the product workflow and are unsuitable for production security. Daily availability for newly created accounts uses the same window every day.
 
-## Previous v2.0 emulator captures
+## Final application screens — v2.0.1
+
+The current Admin, Coordinator, and Crew interface design is presented in the [final Figma board](https://www.figma.com/design/DmHuQE2YXvOmKZxgiKShe5?node-id=8-2), grouped by the final role-based workflow. The app's implemented screens supersede the older screenshots kept below for design history.
+
+**Submission workflow:** Admin creates accounts → Coordinator creates an event and defines requirements → evaluates eligibility → selects and enrolls crew → assigns tasks and publishes → Crew views assigned events, tasks, rundown, and alerts → Coordinator monitors outcomes.
+
+**Actual V2.0.1 evidence:** 24 additional original device screenshots (11 Crew and 13 Coordinator) were captured for the final UI review; they have not yet been committed under `docs/screenshots/v2.0.1/`. The Figma final board also includes Admin screenshots. Until the new repository images are uploaded, use Figma as the up-to-date visual reference.
+
+## Historical screenshots (v2.0 and v1.0)
+
+<details>
+<summary>Expand original screenshots — previous builds, not the final V2.0.1 UI</summary>
+
+### Previous v2.0 emulator captures
 
 | Dashboard | Requirements | Eligible candidates |
 | --- | --- | --- |
@@ -106,7 +119,7 @@ EventFlow stores accounts and event operations on the device for the classroom d
 
 <img src="docs/screenshots/v2/07-crew-published-event.webp" width="220" alt="Alya’s dashboard for the published Campus Arts Festival">
 
-## Original crew screens
+### Original crew screens
 
 The v1 screenshots below document the original crew experience.
 
@@ -133,3 +146,5 @@ The v1 screenshots below document the original crew experience.
 | More | Crew Directory | Contact Details |
 | --- | --- | --- |
 | <img src="docs/screenshots/09-more.webp" width="220" alt="More"> | <img src="docs/screenshots/10-crew-directory.webp" width="220" alt="Crew Directory"> | <img src="docs/screenshots/11-contact-details.webp" width="220" alt="Contact Details"> |
+
+</details>
