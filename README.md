@@ -8,6 +8,13 @@ The final improvement addresses lecturer feedback through coordinator-controlled
 
 Native Android classroom prototype for President University’s Information Systems program. Administrators create accounts, event coordinators manage staffing and event operations, and crew members see their assigned events, tasks, and updates.
 
+## Final submission documents
+
+- [Final Project Report (PDF)](docs/submission/EventFlow_Final_Report.pdf)
+- [Final Presentation (PowerPoint)](docs/submission/EventFlow_FinalPresentation.pptx)
+- [Final Figma design](https://www.figma.com/design/DmHuQE2YXvOmKZxgiKShe5)
+- [Latest release — EventFlow v2.0.1](https://github.com/putrinabilabaihaki-code/EventFlow-UIUX/releases/tag/v2.0.1)
+
 ## Demo accounts
 
 | Role | Login | Password |
