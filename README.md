@@ -94,13 +94,45 @@ See [v2.0.1 verification and preservation checklist](docs/v2.0.1-verification.md
 
 EventFlow stores accounts and event operations on the device for the classroom demo. It supports single-day events and local 24-hour times. Cross-device synchronization and push notifications require services outside this prototype. Local authentication and role checks demonstrate the product workflow and are unsuitable for production security. Daily availability for newly created accounts uses the same window every day.
 
-## Final application screens — v2.0.1
+## Final V2.0.1 interface gallery — actual app screenshots
 
-The current Admin, Coordinator, and Crew interface design is presented in the [final Figma board](https://www.figma.com/design/DmHuQE2YXvOmKZxgiKShe5?node-id=8-2), grouped by the final role-based workflow. The app's implemented screens supersede the older screenshots kept below for design history.
+These are **27 real application screens** from the final Admin, Coordinator and Crew workspaces, captured after the V2.0.1 UI refresh. They are also arranged by role and workflow on the [final Figma board](https://www.figma.com/design/DmHuQE2YXvOmKZxgiKShe5?node-id=8-2). Unlike the historical captures below, **these show the final submission UI**.
 
-**Submission workflow:** Admin creates accounts → Coordinator creates an event and defines requirements → evaluates eligibility → selects and enrolls crew → assigns tasks and publishes → Crew views assigned events, tasks, rundown, and alerts → Coordinator monitors outcomes.
+### Administrator — account management
 
-**Actual V2.0.1 evidence:** 24 additional original device screenshots (11 Crew and 13 Coordinator) were captured for the final UI review; they have not yet been committed under `docs/screenshots/v2.0.1/`. The Figma final board also includes Admin screenshots. Until the new repository images are uploaded, use Figma as the up-to-date visual reference.
+| Account directory | Create account | Additional Admin state |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2.0.1/admin/01-account-directory.png" width="215" alt="EventFlow Admin accounts"> | <img src="docs/screenshots/v2.0.1/admin/02-create-account.png" width="215" alt="EventFlow Admin create account"> | <img src="docs/screenshots/v2.0.1/admin/03-account-screen.png" width="215" alt="EventFlow Admin screen"> |
+
+### Coordinator — crew enrollment and event management
+
+| Coordinator dashboard | Crew requirements | Eligibility evaluation |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2.0.1/coordinator/01-dashboard.png" width="215" alt="Coordinator event dashboard"> | <img src="docs/screenshots/v2.0.1/coordinator/02-crew-requirements.png" width="215" alt="Stage crew requirements"> | <img src="docs/screenshots/v2.0.1/coordinator/03-eligibility-evaluation.png" width="215" alt="Crew eligibility results"> |
+
+| Confirmed roster | Event details | Event alerts |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2.0.1/coordinator/04-confirmed-roster.png" width="215" alt="Confirmed crew roster"> | <img src="docs/screenshots/v2.0.1/coordinator/06-event-details.png" width="215" alt="Coordinator event details"> | <img src="docs/screenshots/v2.0.1/coordinator/07-alert-management.png" width="215" alt="Coordinator alert management"> |
+
+[Browse all 13 Coordinator screenshots](docs/screenshots/v2.0.1/coordinator).
+
+### Crew — assigned events and operations
+
+| Crew dashboard | Assigned events | My assignments |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2.0.1/crew/06-event-dashboard.png" width="215" alt="Crew event dashboard"> | <img src="docs/screenshots/v2.0.1/crew/07-assigned-events.png" width="215" alt="Crew assigned events"> | <img src="docs/screenshots/v2.0.1/crew/10-event-assignments.png" width="215" alt="Crew assignments"> |
+
+| Live rundown | Alerts | Crew workspace |
+| --- | --- | --- |
+| <img src="docs/screenshots/v2.0.1/crew/09-event-rundown.png" width="215" alt="Crew live rundown"> | <img src="docs/screenshots/v2.0.1/crew/04-alerts.png" width="215" alt="Crew alerts"> | <img src="docs/screenshots/v2.0.1/crew/01-home.png" width="215" alt="Crew workspace"> |
+
+[Browse all 11 Crew screenshots](docs/screenshots/v2.0.1/crew).
+
+### Final role-based user flow
+
+**Admin creates an account → Coordinator creates an event → defines staffing requirements → evaluates eligibility → confirms crew enrollment → assigns tasks and publishes the event → Crew checks assigned events, tasks, rundown and alerts → Coordinator monitors progress.**
+
+This is an offline, local-data academic prototype. There is no self-enrollment, remote account synchronization, push notification delivery or production backend.
 
 ## Historical screenshots (v2.0 and v1.0)
 
